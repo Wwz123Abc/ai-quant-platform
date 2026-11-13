@@ -1901,7 +1901,7 @@ TAL|好未来|TAL Education
   // the prices in the holdings table, so during a session (the server refreshes them every 30 seconds) it moves with them.
   function renderQuote(c) {
     const box = $("#quoteBox");
-    const rows = c.syms.filter((s) => s.shares > 0).map((s) => {
+    const rows = c.syms.filter((s) => s.shares > 0 && !isCashLike(s.symbol)).map((s) => { // SGOV stands in for cash, so it is not part of the stock card
       const qt = state.quotes[s.symbol];
       const price = Number(state.prices[s.symbol]) || 0;
       return { symbol: s.symbol, shares: s.shares, ccy: s.ccy, avg: s.cost / s.shares, price,
@@ -1914,8 +1914,7 @@ TAL|好未来|TAL Education
     if (!q.count) return;
     const priced = rows.filter((r) => r.price > 0), live = priced.some((r) => r.kind === "live" || r.kind === "open");
     const date = priced.map((r) => r.date || "").sort().pop();
-    const cashLike = priced.filter((r) => isCashLike(r.symbol)).length;
-    $("#qCount").textContent = "· " + (q.count - cashLike) + " 只股票" + (cashLike ? " + SGOV（类现金）" : "");
+    $("#qCount").textContent = "· " + q.count + " 只股票";
     const tag = $("#qTag");
     tag.className = "q-tag" + (live ? " live" : "");
     tag.textContent = live ? "盘中 · 自动更新" : date ? md(date) + " 收盘" : "";
