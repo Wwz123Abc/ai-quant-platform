@@ -113,12 +113,13 @@
 
   // The dividends of the symbols in `symbols` that market data shows and the records do not have, as dividend records (gross,
   // no tax) flagged `auto`: the owner keeps cash in SGOV, whose monthly interest is paid out as dividends. A dividend the owner
-  // has recorded by hand is not counted twice (the same matching as missingActions). Dated on the ex-date, the day the shares must be held.
+  // has recorded by hand is not counted twice (the same matching as missingActions). Dated on the pay date (the ex-date when no pay date is known) and left out until that day: the money counts when it arrives.
   function autoDividends(records, actions, symbols, today) {
     const only = {};
     for (const s of symbols || []) if (actions && actions[s]) only[s] = actions[s];
-    return missingActions(records, only, today).filter((h) => h.kind === "dividend" && h.gross > 0).map((h) => ({
-      id: "auto|" + h.key, side: "dividend", symbol: h.symbol, date: h.date, amount: Math.round(h.gross * 100) / 100, tax: 0, auto: true,
+    const payDay = (h) => (h.pay && h.pay >= h.date ? h.pay : h.date);
+    return missingActions(records, only, today).filter((h) => h.kind === "dividend" && h.gross > 0 && payDay(h) <= today).map((h) => ({
+      id: "auto|" + h.key, side: "dividend", symbol: h.symbol, date: payDay(h), amount: Math.round(h.gross * 100) / 100, tax: 0, auto: true,
       note: "自动计入：每股 $" + Number(h.perShare).toFixed(4) + " × " + h.shares + " 股",
     }));
   }
@@ -167,7 +168,10 @@
     for (let i = 0; i < 400; i++) { const c = addMonths(b.maturity, -i * step); out.unshift(c); if (c <= b.settle) break; }
     return out;
   }
-  // Hold-to-maturity value: clean price pulls straight-line to par, plus accrued coupon; a reference price replaces the clean part.
+  // A Treasury is carried at what it cost (clean price plus the accrued coupon paid at purchase) until it matures: nothing
+  // accrues from day to day. A coupon counts as income on the day it is paid, and at maturity the face value comes back and
+  // the gap between face and cost counts then. A reference price (a sale quote the owner types in) replaces the cost: the
+  // clean part is the quote and the coupon accrued since the last payment is added.
   function bondAt(b, d, mark) {
     if (d < b.settle) return null;
     const face = b.face, cpn = (face * b.coupon) / 100 / (b.freq || 2), cs = coupons(b);
@@ -175,16 +179,15 @@
     if (d >= b.maturity) return { value: 0, cost: 0, income: cpn * (cs.length - 1) + face - cost, matured: true };
     let k = 0;
     while (k + 1 < cs.length && cs[k + 1] <= d) k++;
-    const accr = (cpn * dayDiff(cs[k], d)) / dayDiff(cs[k], cs[k + 1]);
-    const clean = mark != null ? (face * mark) / 100 : cleanCost + ((face - cleanCost) * dayDiff(b.settle, d)) / dayDiff(b.settle, b.maturity);
-    return { value: clean + accr, cost, income: clean + accr - cost + cpn * k, accr, matured: false };
+    if (mark == null) return { value: cost, cost, income: cpn * k, accr: 0, matured: false };
+    const accr = (cpn * dayDiff(cs[k], d)) / dayDiff(cs[k], cs[k + 1]), value = (face * mark) / 100 + accr;
+    return { value, cost, income: value - cost + cpn * k, accr, matured: false };
   }
-  // Time deposit: the maturity interest spread evenly over the days of the term.
+  // Time deposit: carried at the principal; the interest counts on the maturity date, when principal and interest come back.
   function depositAt(t, d) {
     if (d < t.start) return null;
     if (d >= t.maturity) return { value: 0, cost: 0, income: t.interest, matured: true };
-    const income = (t.interest * dayDiff(t.start, d)) / dayDiff(t.start, t.maturity);
-    return { value: t.principal + income, cost: t.principal, income, matured: false };
+    return { value: t.principal, cost: t.principal, income: 0, matured: false };
   }
   const markOn = (f, d) => (f.kind === "bond" && Number(f.markPrice) > 0 && f.markDate && d >= f.markDate ? Number(f.markPrice) : null);
   const fixedStart = (f) => (f.kind === "bond" ? f.settle : f.start);

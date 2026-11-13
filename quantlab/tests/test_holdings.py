@@ -32,7 +32,7 @@ SG = {"SGOV": 100.0}
 
 
 DAY = "2026-07-01"   # the deposit starts; the bond is on a coupon date, its clean price halfway to par
-FIXED = 2000 + 980 + 20 * 181 / 365
+FIXED = 2000 + 980   # carried at cost: the deposit at its principal, the bond at its clean price (no accrual)
 
 
 def bars(level, n=300, seed=0, end="2026-10-16"):
@@ -251,7 +251,7 @@ def test_fixed_income_by_the_ledgers_rules():
     assert status["bond"]["days_left"] == 7 and not status["bond"]["matured"]
     after = {f["kind"]: f for f in ledger.fixed_status(SNAP, "2027-01-05")}
     assert after["bond"]["matured"] and after["bond"]["value"] == 0      # back in savings: no longer counted
-    assert ledger.fixed_usd(SNAP, "2026-06-30") == pytest.approx(980 + 20 * 180 / 365 + 20 * 180 / 181)  # the deposit has not started
+    assert ledger.fixed_usd(SNAP, "2026-06-30") == pytest.approx(980)  # the deposit has not started; the bond is carried at cost
     broken = {**SNAP, "fixed": [{"kind": "deposit", "principal": 100},
                                 {"kind": "bond", "face": 1000, "price": 0, "settle": "2026-01-01", "maturity": "2027-01-01"}]}
     assert ledger.fixed_items(broken) == []                               # records the ledger cannot value are left out

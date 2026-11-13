@@ -159,14 +159,29 @@ test("month arithmetic keeps month ends, as Treasury coupon dates do", () => {
   assert.equal(C.dayDiff("2026-06-30", "2026-12-31"), 184);
 });
 
-test("Treasury held to maturity: accrued coupon plus a clean price pulled to par; nothing after maturity", () => {
-  const b = { kind: "bond", face: 1000, price: 98, coupon: 4, freq: 2, settle: "2026-01-01", maturity: "2027-01-01", accruedPaid: 0 };
+test("Treasury carried at cost until maturity: a coupon counts the day it is paid, the face value comes back at maturity", () => {
+  const b = { kind: "bond", face: 1000, price: 98, coupon: 4, freq: 2, settle: "2026-01-01", maturity: "2027-01-01", accruedPaid: 5 };
   assert.equal(C.fixedOn(b, "2025-12-31"), null);
-  const mid = C.fixedOn(b, "2026-07-01"); // a coupon date: nothing accrued yet, the clean price halfway to par
-  near(mid.accr, 0);
-  near(mid.value, 980 + (20 * 181) / 365);
-  assert.deepEqual(C.fixedOn(b, "2027-01-01").matured, true);
-  near(C.fixedOn({ ...b, markPrice: 99, markDate: "2026-07-01" }, "2026-07-01").value, 990); // the reference price replaces the clean part
+  const before = C.fixedOn(b, "2026-06-30"); // the day before the first coupon: nothing counted, carried at cost
+  near(before.value, 985);
+  near(before.income, 0);
+  const paid = C.fixedOn(b, "2026-07-01"); // the coupon date: 20 is income, the value does not move
+  near(paid.value, 985);
+  near(paid.income, 20);
+  const end = C.fixedOn(b, "2027-01-01"); // maturity: the last coupon, and face minus cost
+  assert.equal(end.matured, true);
+  near(end.value, 0);
+  near(end.income, 40 + 1000 - 985);
+  near(C.fixedOn({ ...b, markPrice: 99, markDate: "2026-07-01" }, "2026-07-01").value, 990); // the reference price replaces the cost
+});
+
+test("time deposit carried at the principal; the interest counts on the maturity date", () => {
+  const t = { kind: "deposit", principal: 5000, interest: 100, start: "2026-06-01", maturity: "2026-12-01" };
+  near(C.fixedOn(t, "2026-09-01").value, 5000);
+  near(C.fixedOn(t, "2026-09-01").income, 0);
+  const end = C.fixedOn(t, "2026-12-01");
+  near(end.value, 0);
+  near(end.income, 100);
 });
 
 // The rules the quant platform must apply alike (quantlab/tests/test_contract.py reads the same file).

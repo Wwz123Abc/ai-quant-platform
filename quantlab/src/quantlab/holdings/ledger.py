@@ -155,29 +155,31 @@ def coupons(b):
 
 
 def bond_at(b, d, mark=None):
-    """Hold-to-maturity value: the clean price pulls straight-line to par, plus the accrued coupon; a reference
-    price replaces the clean part. None before settlement; value 0 once matured."""
+    """A Treasury is carried at what it cost (clean price plus the accrued coupon paid at purchase) until it matures; a
+    reference price replaces the cost (the quote plus the coupon accrued since the last payment). None before
+    settlement; value 0 once matured."""
     if d < b["settle"]:
         return None
     if d >= b["maturity"]:
         return {"value": 0.0, "matured": True}
     face, cs = b["face"], coupons(b)
     cpn, clean_cost = face * b["coupon"] / 100 / (b["freq"] or 2), face * b["price"] / 100
+    if mark is None:
+        return {"value": clean_cost + (b["accruedPaid"] or 0), "matured": False}
     k = 0
     while k + 1 < len(cs) and cs[k + 1] <= d:
         k += 1
     accrued = cpn * day_diff(cs[k], d) / day_diff(cs[k], cs[k + 1])
-    clean = face * mark / 100 if mark is not None else clean_cost + (face - clean_cost) * day_diff(b["settle"], d) / day_diff(b["settle"], b["maturity"])
-    return {"value": clean + accrued, "matured": False}
+    return {"value": face * mark / 100 + accrued, "matured": False}
 
 
 def deposit_at(t, d):
-    """A time deposit: its interest spread evenly over the days of the term. None before it starts; 0 once matured."""
+    """A time deposit is carried at its principal; the interest comes with the maturity. None before it starts; 0 once matured."""
     if d < t["start"]:
         return None
     if d >= t["maturity"]:
         return {"value": 0.0, "matured": True}
-    return {"value": t["principal"] + t["interest"] * day_diff(t["start"], d) / day_diff(t["start"], t["maturity"]), "matured": False}
+    return {"value": t["principal"], "matured": False}
 
 
 def fixed_on(f, d):

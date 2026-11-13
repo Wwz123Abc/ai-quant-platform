@@ -443,7 +443,7 @@ footer p { margin: 0 0 6px; }
 
   <section aria-labelledby="mix-h">
     <div class="head-row">
-      <div class="title"><h2 id="mix-h">资产占比</h2><details class="help"><summary aria-label="资产占比怎么算">?</summary><div class="help-body"><p>按总资产计算：每只股票、每笔国债和定期存款各占总资产的多少。股票按股票表格里的现价，国债按持有到期的价值（含应计利息），定存按本金加已计利息，港股按当前汇率折成美元。</p><p>已到期的国债和定存不再计入。银行活期余额（人民币、港元、美元）记在“活期存款”里，按现在的汇率折成美元计入；要留现金赚利息，也可以买 SGOV 这类短期国债 ETF，当作股票记。</p><p>同一类用同一种颜色：蓝色是股票，紫色是国债，棕色是定期存款。表格最后一行是各类合计。</p><p>现资产 = 现在所有持仓值多少钱。原始资产 = 你实际投进去、还没拿回来的钱：买股票花的钱（含费用）减去卖出拿回的钱和收到的分红利息，加上国债买入花的钱、定存本金；已到期的国债和定存不再计入。两者之差就是总盈亏，和收益走势的累计收益一致。</p><p>总盈亏 = 现资产 − 原始资产，就是你现在的钱比实际投进去的钱多或少多少（里面已经包含浮动盈亏、已实现盈亏、分红利息和国债定存利息）。旁边的百分比 = 总盈亏 ÷ 在投的钱（股票成本 + 国债买入成本 + 定存本金，不含活期存款），和“收益走势”里的收益率是同一个数。</p><p>SGOV 当现金用，叫“类现金”：在这里单独成一类（青绿色），在下面的持仓表里也标“类现金”，不算在“股票”的只数和占比里。活期存款是灰色。</p><p>某只股票赚了钱卖掉、又把钱拿去买新股票时：卖出赚的部分记在“已实现”里，留在总盈亏中；拿去再买的钱，在原始资产里按“买入花的钱减去卖出拿回的钱”冲抵，不会算成新投入，也不会让盈亏重复或丢失。</p></div></details></div>
+      <div class="title"><h2 id="mix-h">资产占比</h2><details class="help"><summary aria-label="资产占比怎么算">?</summary><div class="help-body"><p>按总资产计算：每只股票、每笔国债和定期存款各占总资产的多少。股票按股票表格里的现价，国债按买入成本、定存按本金（利息到账那天才加，平时不累计），港股按当前汇率折成美元。</p><p>已到期的国债和定存不再计入，到期收回的本金和利息进汇丰活期。银行活期余额（人民币、港元、美元）记在“活期存款”里，按现在的汇率折成美元计入；要留现金赚利息，也可以买 SGOV 这类短期国债 ETF，当作股票记。</p><p>同一类用同一种颜色：蓝色是股票，紫色是国债，棕色是定期存款。表格最后一行是各类合计。</p><p>现资产 = 现在所有持仓值多少钱。原始资产 = 你实际投进去、还没拿回来的钱：买股票花的钱（含费用）减去卖出拿回的钱和收到的分红利息，加上国债买入花的钱、定存本金；已到期的国债和定存不再计入。两者之差就是总盈亏，和收益走势的累计收益一致。</p><p>总盈亏 = 现资产 − 原始资产，就是你现在的钱比实际投进去的钱多或少多少（里面已经包含浮动盈亏、已实现盈亏、分红利息和国债定存利息）。旁边的百分比 = 总盈亏 ÷ 在投的钱（股票成本 + 国债买入成本 + 定存本金，不含活期存款），和“收益走势”里的收益率是同一个数。</p><p>SGOV 当现金用，叫“类现金”：在这里单独成一类（青绿色），在下面的持仓表里也标“类现金”，不算在“股票”的只数和占比里。活期存款是灰色。</p><p>某只股票赚了钱卖掉、又把钱拿去买新股票时：卖出赚的部分记在“已实现”里，留在总盈亏中；拿去再买的钱，在原始资产里按“买入花的钱减去卖出拿回的钱”冲抵，不会算成新投入，也不会让盈亏重复或丢失。</p></div></details></div>
       <p class="hint" id="mixSum"></p>
     </div>
     <dl class="pnl-stats" id="assetStats" hidden></dl>
@@ -462,7 +462,7 @@ footer p { margin: 0 0 6px; }
 
   <section aria-labelledby="stk-h">
     <div class="head-row">
-      <div class="title"><h2 id="stk-h">股票</h2><details class="help"><summary aria-label="股票占比和盈亏怎么算">?</summary><div class="help-body"><p>每只股票的持有股数、成本、现价和盈亏（“占股票”是它占全部股票现值的多少）。港股按当前汇率折成美元。每只股票占总资产的比例看上面的“资产占比”圆盘，鼠标移上去可以看到。</p><p>浮动盈亏是相对剩余股数的平均成本；这只股票以前卖出赚的钱显示为“已实现”，收到的分红显示为“分红利息”，三者相加才是这只股票的总盈亏（都已扣费用）。下面的柱状图只画现在还持有的股票的“浮动 + 已实现”，不含分红，也不含已清仓的股票。整个账户的总盈亏看上面“资产占比”里的“总盈亏”。SGOV 每月分红的利息按新浪的分红数据自动计入，不用手动记。</p><p>已经全部卖出的股票没有现值，不在表格和柱状图里，但它们的已实现盈亏算进上面的总盈亏。</p><p>点页面顶部的“刷新数据”更新现价和汇率。交易时段取盘中价（可能有几分钟延迟，标“盘中”），其他时间取最近一个交易日的收盘价。</p></div></details></div>
+      <div class="title"><h2 id="stk-h">股票</h2><details class="help"><summary aria-label="股票占比和盈亏怎么算">?</summary><div class="help-body"><p>每只股票的持有股数、成本、现价和盈亏（“占股票”是它占全部股票现值的多少）。港股按当前汇率折成美元。每只股票占总资产的比例看上面的“资产占比”圆盘，鼠标移上去可以看到。</p><p>浮动盈亏是相对剩余股数的平均成本；这只股票以前卖出赚的钱显示为“已实现”，收到的分红显示为“分红利息”，三者相加才是这只股票的总盈亏（都已扣费用）。下面的柱状图只画现在还持有的股票的“浮动 + 已实现”，不含分红，也不含已清仓的股票。整个账户的总盈亏看上面“资产占比”里的“总盈亏”。SGOV 每月分红按新浪的分红数据，在到账日自动计入收益和汇丰活期，不用手动记。</p><p>已经全部卖出的股票没有现值，不在表格和柱状图里，但它们的已实现盈亏算进上面的总盈亏。</p><p>点页面顶部的“刷新数据”更新现价和汇率。交易时段取盘中价（可能有几分钟延迟，标“盘中”），其他时间取最近一个交易日的收盘价。</p></div></details></div>
       <p class="hint" id="stkSum"></p>
     </div>
     <div class="hold-scroll">
@@ -479,7 +479,7 @@ footer p { margin: 0 0 6px; }
 
   <section aria-labelledby="pnl-h">
     <div class="head-row">
-      <div class="title"><h2 id="pnl-h">收益走势</h2><details class="help"><summary aria-label="收益走势说明">?</summary><div class="help-body"><p>累计收益 = 股票浮动盈亏 + 已实现盈亏 + 分红（扣税后）+ 国债和定存已计收益，从第一笔买入或存款起按每天收盘价计算，单位美元（港股按当前汇率折算）。最后的“最新”点用今天的日期和股票表格里的现价，和总览对得上。</p><p>收益构成：股价涨跌（浮动盈亏加已实现盈亏，已扣费用）+ 分红（扣税后）+ 国债和定存利息，三者相加等于累计收益。</p><p>收益率 = 累计收益 ÷ 当天的投入成本（股票成本 + 国债买入成本 + 定存本金），加仓那天成本变大，收益率会跳低。</p><p>下方柱子是每天的盈亏变动，B / S 是买入和卖出。鼠标移动或点按查看当天明细，选中图表后可用方向键逐日查看。</p></div></details></div>
+      <div class="title"><h2 id="pnl-h">收益走势</h2><details class="help"><summary aria-label="收益走势说明">?</summary><div class="help-body"><p>累计收益 = 股票浮动盈亏 + 已实现盈亏 + 分红（扣税后）+ 国债票息和定存利息（到账、到期那天才计入），从第一笔买入或存款起按每天收盘价计算，单位美元（港股按当前汇率折算）。最后的“最新”点用今天的日期和股票表格里的现价，和总览对得上。</p><p>收益构成：股价涨跌（浮动盈亏加已实现盈亏，已扣费用）+ 分红（扣税后）+ 国债和定存利息，三者相加等于累计收益。</p><p>收益率 = 累计收益 ÷ 当天的投入成本（股票成本 + 国债买入成本 + 定存本金），加仓那天成本变大，收益率会跳低。</p><p>下方柱子是每天的盈亏变动，B / S 是买入和卖出。鼠标移动或点按查看当天明细，选中图表后可用方向键逐日查看。</p></div></details></div>
       <p class="hint">累计收益 <span class="pnl-total" id="pnlTotal">—</span><span class="pnl-sub" id="pnlSub"></span></p>
       <p class="hint" id="pnlParts"></p>
     </div>
@@ -526,7 +526,7 @@ footer p { margin: 0 0 6px; }
 
   <section aria-labelledby="fix-h">
     <div class="head-row">
-      <div class="title"><h2 id="fix-h">国债和定期存款</h2><details class="help"><summary aria-label="国债和定存怎么算">?</summary><div class="help-body"><p>定期存款：到期利息按天数平摊，每天计入一点；到期后本金和利息回到储蓄账户，不再计入总资产，利息留在总收益里。</p><p>国债：按持有到期计算。每天累计票息，再把买入净价和面值的差额平摊到到期日；买入时付给卖方的应计利息会扣掉；票息到账后照样计入收益。</p><p>单只国债没有公开的实时价格。想按市价算，可以在“参考卖出价”里填券商或银行 App 上这只债券的卖出参考价（%），从填的那天起按这个价算；清空就恢复按持有到期算。</p><p>买入收益率按成交净价、票息和到期日算出，是持有到期、票息不再投资时的年化收益率。</p></div></details></div>
+      <div class="title"><h2 id="fix-h">国债和定期存款</h2><details class="help"><summary aria-label="国债和定存怎么算">?</summary><div class="help-body"><p>定期存款：按本金计入，利息不按天累计，到期那天一次性加上；到期后本金和利息回到汇丰活期，利息留在总收益里。</p><p>国债：按买入成本（净价加买入时付的应计利息）计入，不按天累计票息，也不把差额逐步摊到到期。每年 6/30、12/31（按这只债的付息日）收到票息那天计入收益并进汇丰活期；到期那天收回面值，面值和成本的差额一并计入收益。</p><p>单只国债没有公开的实时价格。想按市价算，可以在“参考卖出价”里填券商或银行 App 上这只债券的卖出参考价（%），从填的那天起按这个价算；清空就恢复按买入成本算。</p><p>买入收益率按成交净价、票息和到期日算出，是持有到期、票息不再投资时的年化收益率。</p></div></details></div>
       <p class="hint" id="fixSum"></p>
     </div>
     <div class="table-wrap">
@@ -1335,12 +1335,12 @@ TAL|好未来|TAL Education
         ? money(f.face, c) + '<span class="cap">成交价 ' + nfQ.format(f.price) + "%</span>"
         : money(f.principal, c);
       const inc = r ? '<span class="' + tone(r.raw.income) + '">' + signed(r.raw.income, c) + "</span>" + usdCap(r.raw.income, c, true) : '<span class="muted">未开始</span>';
-      const val = !r ? "—" : r.raw.matured ? '<span class="muted">已到期，回到储蓄账户</span>'
-        : money(r.raw.value, c) + (bond ? '<span class="cap">含应计利息 ' + money(r.raw.accr, c) + "</span>" : usdCap(r.raw.value, c));
+      const val = !r ? "—" : r.raw.matured ? '<span class="muted">已到期，本金和利息回到活期</span>'
+        : money(r.raw.value, c) + (bond ? '<span class="cap">' + (Number(f.markPrice) > 0 ? "含应计利息 " + money(r.raw.accr, c) : "按买入成本，票息付息日计入") + "</span>" : usdCap(r.raw.value, c));
       const mark = !bond ? '<span class="muted">—</span>'
         : '<input class="px fx-mark" type="number" inputmode="decimal" step="any" min="0" data-id="' + id + '" value="' + (Number(f.markPrice) > 0 ? f.markPrice : "") +
           '" placeholder="%" aria-label="' + esc(f.name) + ' 参考卖出价（%）"' + (ro ? " disabled" : "") + ">" +
-          '<span class="cap">' + (Number(f.markPrice) > 0 ? "按市价 · " + md(f.markDate) : "空着按持有到期") + "</span>";
+          '<span class="cap">' + (Number(f.markPrice) > 0 ? "按市价 · " + md(f.markDate) : "空着按买入成本") + "</span>";
       let acts = "";
       if (!ro) {
         acts = state.pendingFix === f.id
@@ -2127,6 +2127,22 @@ TAL|好未来|TAL Education
         if (t.side === "sell") adj.USD += gross - fee; else if (t.side === "buy") adj.USD -= gross + fee;
       }
       for (const r of state.inflow) if (fresh(r) && adj[r.ccy] != null) adj[r.ccy] += r.dir === "out" ? -r.amt : r.amt;
+      const sinceDay = since.slice(0, 10), today = todayUS();
+      // Dividends are cash on their pay day (SGOV's come by themselves); interest and principal likewise when a Treasury pays or matures.
+      for (const t of allRecords()) {
+        if (t.side !== "dividend" || tradeCcy(t) !== "USD" || t.date > today) continue;
+        if (t.auto ? t.date > sinceDay : fresh(t)) adj.USD += (Number(t.amount) || 0) - (Number(t.tax) || 0);
+      }
+      for (const f of state.fixed) {
+        const cc = f.currency || "USD";
+        if (adj[cc] == null) continue;
+        if (fresh(f)) adj[cc] -= f.kind === "bond" ? (f.face * f.price) / 100 + (f.accruedPaid || 0) : f.principal;
+        if (f.kind === "bond") {
+          const cpn = (f.face * f.coupon) / 100 / (f.freq || 2);
+          for (const c of coupons(f)) if (c > f.settle && c > sinceDay && c <= today) adj[cc] += cpn;
+          if (f.maturity > sinceDay && f.maturity <= today) adj[cc] += f.face;
+        } else if (f.maturity > sinceDay && f.maturity <= today) adj[cc] += f.principal + f.interest;
+      }
       acct.auto = adj.USD;
       acct.autoHKD = adj.HKD;
       for (const k of ["USD", "HKD"]) {
@@ -2947,7 +2963,7 @@ TAL|好未来|TAL Education
         currency: x.currency === "HKD" ? "HKD" : "USD", note: x.note || "", isin: x.isin || "",
         principal: num(x.principal), rate: num(x.rate), start: x.start, interest: num(x.interest),
         face: num(x.face), price: num(x.price), coupon: num(x.coupon), freq: num(x.freq) || 2, settle: x.settle,
-        accruedPaid: num(x.accruedPaid) || 0, markPrice: num(x.markPrice), markDate: x.markDate || "", maturity: x.maturity,
+        accruedPaid: num(x.accruedPaid) || 0, markPrice: num(x.markPrice), markDate: x.markDate || "", maturity: x.maturity, createdAt: String(x.createdAt || ""),
       };
     }).filter((f) => /^\d{4}-\d{2}-\d{2}$/.test(f.maturity) && /^\d{4}-\d{2}-\d{2}$/.test(fixedStart(f) || "") &&
       (f.kind === "bond" ? f.face > 0 && f.price > 0 && f.coupon >= 0 : f.principal > 0 && f.interest >= 0));

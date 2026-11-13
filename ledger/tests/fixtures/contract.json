@@ -130,10 +130,10 @@
      "side": "buy",
      "symbol": "X",
      "createdAt": "2026-01-01T00:00:01Z",
-     "shares": 30.0,
-     "price": 100.0,
+     "shares": 30,
+     "price": 100,
      "fees": 0,
-     "split_factor": 3.0
+     "split_factor": 3
     },
     {
      "id": "r2",
@@ -227,8 +227,8 @@
      "side": "buy",
      "symbol": "A",
      "createdAt": "2026-01-01T00:00:01Z",
-     "shares": 100.0,
-     "price": 5.0,
+     "shares": 100,
+     "price": 5,
      "fees": 5,
      "split_factor": 0.1
     },
@@ -345,23 +345,23 @@
    "expected": [
     null,
     {
-     "value": 993.1008287292817,
+     "value": 993.5,
      "matured": false
     },
     {
-     "value": 1001.6689839376533,
+     "value": 993.5,
      "matured": false
     },
     {
-     "value": 986.3907284768212,
+     "value": 993.5,
      "matured": false
     },
     {
-     "value": 988.6754966887418,
+     "value": 993.5,
      "matured": false
     },
     {
-     "value": 1021.1201794665398,
+     "value": 993.5,
      "matured": false
     },
     {
@@ -396,7 +396,7 @@
    ],
    "expected": [
     {
-     "value": 994.3209221134466,
+     "value": 993.5,
      "matured": false
     },
     {
@@ -434,11 +434,11 @@
      "matured": false
     },
     {
-     "value": 5062.780054644809,
+     "value": 5000,
      "matured": false
     },
     {
-     "value": 5113.128415300546,
+     "value": 5000,
      "matured": false
     },
     {
@@ -463,7 +463,7 @@
    ],
    "expected": [
     {
-     "value": 20099.945205479453,
+     "value": 20000,
      "matured": false
     }
    ]
