@@ -462,7 +462,7 @@ footer p { margin: 0 0 6px; }
 
   <section aria-labelledby="stk-h">
     <div class="head-row">
-      <div class="title"><h2 id="stk-h">股票</h2><details class="help"><summary aria-label="股票占比和盈亏怎么算">?</summary><div class="help-body"><p>每只股票的持有股数、成本、现价和盈亏（“占股票”是它占全部股票现值的多少）。港股按当前汇率折成美元。每只股票占总资产的比例看上面的“资产占比”圆盘，鼠标移上去可以看到。</p><p>浮动盈亏是相对剩余股数的平均成本；这只股票以前卖出赚的钱显示为“已实现”，收到的分红显示为“分红利息”，三者相加才是这只股票的总盈亏（都已扣费用）。下面的柱状图只画现在还持有的股票的“浮动 + 已实现”，不含分红，也不含已清仓的股票。整个账户的总盈亏看上面“资产占比”里的“总盈亏”。SGOV 每月分红按新浪的分红数据，在到账日自动计入收益和汇丰活期，不用手动记。</p><p>已经全部卖出的股票没有现值，不在表格和柱状图里，但它们的已实现盈亏算进上面的总盈亏。</p><p>点页面顶部的“刷新数据”更新现价和汇率。交易时段取盘中价（可能有几分钟延迟，标“盘中”），其他时间取最近一个交易日的收盘价。</p></div></details></div>
+      <div class="title"><h2 id="stk-h">股票</h2><details class="help"><summary aria-label="股票占比和盈亏怎么算">?</summary><div class="help-body"><p>每只股票的持有股数、成本、现价和盈亏（“占股票”是它占全部股票现值的多少）。港股按当前汇率折成美元。每只股票占总资产的比例看上面的“资产占比”圆盘，鼠标移上去可以看到。</p><p>浮动盈亏是相对剩余股数的平均成本；这只股票以前卖出赚的钱显示为“已实现”，收到的分红显示为“分红利息”，三者相加才是这只股票的总盈亏（都已扣费用）。下面的柱状图只画现在还持有的股票的“浮动 + 已实现”，不含分红，也不含已清仓的股票。整个账户的总盈亏看上面“资产占比”里的“总盈亏”。SGOV 和国债一样按买入成本计入，不算价格涨跌；每月分红按新浪的分红数据，在到账日自动计入收益和汇丰活期，不用手动记。</p><p>已经全部卖出的股票没有现值，不在表格和柱状图里，但它们的已实现盈亏算进上面的总盈亏。</p><p>点页面顶部的“刷新数据”更新现价和汇率。交易时段取盘中价（可能有几分钟延迟，标“盘中”），其他时间取最近一个交易日的收盘价。</p></div></details></div>
       <p class="hint" id="stkSum"></p>
     </div>
     <div class="hold-scroll">
@@ -1105,7 +1105,8 @@ TAL|好未来|TAL Education
       held = true; cost += toUSD(s.cost, s.ccy);
       const px = Number(state.prices[s.symbol]) || 0;
       if (px > 0) {
-        s.mv = px * s.shares; s.unreal = s.mv - s.cost;
+        // SGOV is carried at cost like a Treasury: its price drifts between payouts, so only its dividends (on the pay day) and a sale's gain count
+        if (isCashLike(s.symbol)) { s.mv = s.cost; s.unreal = 0; } else { s.mv = px * s.shares; s.unreal = s.mv - s.cost; }
         mv += toUSD(s.mv, s.ccy); unreal += toUSD(s.unreal, s.ccy);
       } else priced = false;
     }
@@ -1403,7 +1404,7 @@ TAL|好未来|TAL Education
         const dayCell = day && day.base > 0
           ? '<span class="' + tone(day.amount) + '">' + pct((day.amount / day.base) * 100) + "</span><small>" + signed(day.amount, s.ccy) + (day.traded ? '<span class="cap">含当日买卖</span>' : "") + "</small>"
           : '<span class="muted">—</span>';
-        const share = px <= 0 ? "" : isCashLike(s.symbol) ? '<span class="cap">类现金' + (mixTotalUSD > 0 ? " · 占总资产 " + nf2.format((toUSD(px * s.shares, s.ccy) / mixTotalUSD) * 100) + "%" : "") + "</span>"
+        const share = px <= 0 ? "" : isCashLike(s.symbol) ? '<span class="cap">类现金' + (mixTotalUSD > 0 ? " · 占总资产 " + nf2.format((toUSD(s.mv, s.ccy) / mixTotalUSD) * 100) + "%" : "") + " · 按成本，分红到账才计盈利</span>"
           : stockTotal > 0 ? '<span class="cap">占股票 ' + nf2.format((toUSD(px * s.shares, s.ccy) / stockTotal) * 100) + "%</span>" : "";
         return "<tr>" + symCell(s.symbol) + '<td class="num">' + nfQ.format(s.shares) + share + '</td><td class="num">' + price(avg, s.ccy) +
           '</td><td class="num">' + (px > 0 ? price(px, s.ccy) : '<span class="muted">—</span>') + (cap ? '<span class="cap">' + cap + "</span>" : "") + '</td><td class="num">' + dayCell + '</td><td class="num">' + uCell + "</td></tr>";
@@ -1455,7 +1456,7 @@ TAL|好未来|TAL Education
         if (c != null) px[sym] = Number(c);
         const s = pos[sym];
         if (s.shares > 1e-9 && px[sym] != null) {
-          const v = toUSD(px[sym] * s.shares, s.ccy), co = toUSD(s.cost, s.ccy);
+          const co = toUSD(s.cost, s.ccy), v = isCashLike(sym) ? co : toUSD(px[sym] * s.shares, s.ccy);
           value += v; cost += co;
           bySym.push({ sym, close: px[sym], ccy: s.ccy, unreal: v - co });
         }
