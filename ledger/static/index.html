@@ -1291,15 +1291,15 @@ TAL|好未来|TAL Education
 
   // ---------- stocks alone: each stock's share of the stocks, and the stocks' own profit ----------
   function renderStocks(c) {
-    const items = c.syms.filter((s) => s.shares > 0 && Number(state.prices[s.symbol]) > 0);
-    $("#stkSum").textContent = !c.priced && c.held ? "有股票还没有价格，暂不计入；点“刷新数据”取价格。" : [items.length ? "共 " + items.filter((s) => !isCashLike(s.symbol)).length + " 只股票" + (items.some((s) => isCashLike(s.symbol)) ? " + " + items.filter((s) => isCashLike(s.symbol)).map((s) => s.symbol).join("、") + "（类现金）" : "") : "", c.fees ? "累计费用 " + money(c.fees) : ""].filter(Boolean).join(" · ");
+    const items = c.syms.filter((s) => s.shares > 0 && !isCashLike(s.symbol) && Number(state.prices[s.symbol]) > 0);
+    $("#stkSum").textContent = !c.priced && c.held ? "有股票还没有价格，暂不计入；点“刷新数据”取价格。" : [items.length ? "共 " + items.filter((s) => !isCashLike(s.symbol)).length + " 只股票" : "", c.fees ? "累计费用 " + money(c.fees) : ""].filter(Boolean).join(" · ");
     renderContrib(c);
   }
   // Each stock's own total profit (floating + realized + dividends), sold-out stocks included, as bars either side of zero.
   function renderContrib(c) {
     const box = $("#stkPnl"), list = [];
     for (const s of c.syms) {
-      if (!(s.shares > 0)) continue;   // sold-out stocks are not drawn
+      if (!(s.shares > 0) || isCashLike(s.symbol)) continue;   // sold-out stocks and SGOV (cash) are not drawn
       if (!(Number(state.prices[s.symbol]) > 0)) continue;   // no price yet: its floating profit is unknown
       const v = toUSD(s.unreal + s.realized, s.ccy);   // floating + realized only; dividends are left out
       if (Math.abs(v) >= 0.005) list.push({ sym: s.symbol, v, held: true });
@@ -1381,7 +1381,7 @@ TAL|好未来|TAL Education
     const tb = $("#holdings tbody");
     const usdMV = (s) => (s.shares > 0 ? toUSD((Number(state.prices[s.symbol]) || 0) * s.shares || s.cost, s.ccy) : -1);
     // Sold-out stocks are left out: their realized profit is in the stats above.
-    const rows = c.syms.filter((s) => s.shares > 0).sort((a, b) => usdMV(b) - usdMV(a) || a.symbol.localeCompare(b.symbol));
+    const rows = c.syms.filter((s) => s.shares > 0 && !isCashLike(s.symbol)).sort((a, b) => usdMV(b) - usdMV(a) || a.symbol.localeCompare(b.symbol));
     if (!rows.length) {
       tb.innerHTML = '<tr><td colspan="6" class="empty">' + (!state.ready ? "正在读取持仓…" : c.syms.length ? "股票都已清仓。"
         : "还没有持仓。点页面顶部的“＋ 记一笔”录入第一笔买入，这里会显示股数、平均成本和盈亏。") + "</td></tr>";
