@@ -64,6 +64,11 @@ h2 { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 20px
 .navrow .navlink { margin-top: 0; }
 button.navlink { font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
 .navlink[hidden] { display: none; }
+.jump { display: flex; gap: 6px; margin-top: 12px; overflow-x: auto; scrollbar-width: none; }
+.jump::-webkit-scrollbar { display: none; }
+.jump a { flex: none; padding: 4px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); font-size: 12.5px; text-decoration: none; }
+.jump a:hover, .jump a:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
+h2[id] { scroll-margin-top: 56px; }
 button.navlink:disabled { opacity: .6; cursor: default; }
 .navlink.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 /* Entry dialog */
@@ -420,6 +425,7 @@ footer p { margin: 0 0 6px; }
       <button class="navlink primary" type="button" id="entryBtn">＋ 记一笔</button>
       <button class="navlink" type="button" id="refreshBtn">↻ 刷新数据</button>
     </div>
+    <nav class="jump" aria-label="跳到页面的某一部分"><a href="#mix-h">总览</a><a href="#stk-h">股票</a><a href="#pnl-h">收益走势</a><a href="#yr-h">一年计划</a><a href="#cash-h">活期</a><a href="#fix-h">国债定存</a><a href="#in-h">出入金</a><a href="#log-h">交易记录</a></nav>
     <p class="status" id="status">正在读取记录…</p>
   </header>
 
@@ -450,19 +456,6 @@ footer p { margin: 0 0 6px; }
         <thead><tr><th>名称</th><th>类别</th><th class="num">金额</th><th class="num">占比</th></tr></thead>
         <tbody><tr><td colspan="4" class="empty">正在读取…</td></tr></tbody>
         <tfoot></tfoot>
-      </table>
-    </div>
-  </section>
-
-  <section aria-labelledby="cash-h">
-    <div class="head-row">
-      <div class="title"><h2 id="cash-h">活期存款</h2><details class="help"><summary aria-label="活期存款怎么算">?</summary><div class="help-body"><p>银行账户里的活期余额。一个账户可以同时有人民币、港元、美元（比如汇丰 One），各填各的余额，合计按现在的汇率折成美元。</p><p>计入资产占比、现资产，也同时计入原始资产，所以不影响盈亏和收益率。余额变了，直接在表里改数字。</p></div></details></div>
-      <p class="hint" id="cashSum"></p>
-    </div>
-    <div class="table-wrap">
-      <table id="cash">
-        <thead><tr><th>账户</th><th class="num">人民币</th><th class="num">港元</th><th class="num">美元</th><th class="num">折合美元</th><th>更新于</th><th></th></tr></thead>
-        <tbody><tr><td colspan="7" class="empty">正在读取…</td></tr></tbody>
       </table>
     </div>
   </section>
@@ -515,6 +508,19 @@ footer p { margin: 0 0 6px; }
       </div>
       <div class="cal-grid" id="calGrid" role="grid" aria-label="收益日历"></div>
       <p class="hint" id="calTip">点格子查看当天明细。</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="cash-h">
+    <div class="head-row">
+      <div class="title"><h2 id="cash-h">活期存款</h2><details class="help"><summary aria-label="活期存款怎么算">?</summary><div class="help-body"><p>银行账户里的活期余额。一个账户可以同时有人民币、港元、美元（比如汇丰 One），各填各的余额，合计按现在的汇率折成美元。</p><p>计入资产占比、现资产，也同时计入原始资产，所以不影响盈亏和收益率。余额变了，直接在表里改数字。</p></div></details></div>
+      <p class="hint" id="cashSum"></p>
+    </div>
+    <div class="table-wrap">
+      <table id="cash">
+        <thead><tr><th>账户</th><th class="num">人民币</th><th class="num">港元</th><th class="num">美元</th><th class="num">折合美元</th><th>更新于</th><th></th></tr></thead>
+        <tbody><tr><td colspan="7" class="empty">正在读取…</td></tr></tbody>
+      </table>
     </div>
   </section>
 
