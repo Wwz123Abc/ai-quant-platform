@@ -558,26 +558,8 @@ def us_dividends(sym):
     return sorted(out)
 
 
-# Eastmoney's market id for a Tencent exchange suffix; unknown suffixes try all three
-EM_MARKET = {"OQ": "105", "N": "106", "AM": "107", "PS": "107"}
 CHECK_DAYS, CHECK_TOLERANCE, STALE_DAYS = 5, 0.002, 6
 LAG_DAYS = 4  # how far the second source may trail on its newest days (a long weekend) before they count as missing
-
-
-def em_markets(code):
-    tail = code.rsplit(".", 1)[-1] if "." in code else ""
-    return [EM_MARKET[tail]] if tail in EM_MARKET else ["105", "106", "107"]
-
-
-def em_quote(sym, code):
-    """Latest US price from Eastmoney as {price, date, prev_close}, or None when it does not know the symbol."""
-    for m in em_markets(code):
-        url = "https://push2.eastmoney.com/api/qt/stock/get?secid=%s.%s&fltt=2&fields=f43,f60,f86" % (m, urllib.parse.quote(sym))
-        d = json.loads(fetch(url, referer="https://quote.eastmoney.com/", encoding="utf-8")).get("data") or {}
-        if isinstance(d.get("f43"), (int, float)) and d["f43"] > 0 and d.get("f86"):
-            day = dt.datetime.fromtimestamp(d["f86"], ZoneInfo("America/New_York")).date().isoformat()
-            return {"price": float(d["f43"]), "date": day, "prev_close": d.get("f60")}
-    return None
 
 
 def sina_quote(sym):
@@ -607,8 +589,8 @@ def nasdaq_quote(sym):
     return None
 
 
-# The sources tried in turn for a US price Tencent did not give: Eastmoney, Sina, Nasdaq.
-BACKUP_QUOTES = (("东方财富", lambda s: em_quote(s, s)), ("新浪财经", sina_quote), ("纳斯达克", nasdaq_quote))
+# The sources tried in turn for a US price Tencent did not give: Sina, then Nasdaq.
+BACKUP_QUOTES = (("新浪财经", sina_quote), ("纳斯达克", nasdaq_quote))
 
 
 def backup_quote(sym):
@@ -632,22 +614,6 @@ def safe_quotes(symbols):
         return {}, {s: "腾讯财经取不到：%s" % str(e)[:80] for s in symbols}
 
 
-def em_bars(sym, code, days=320):
-    """Unadjusted daily bars of a US stock from Eastmoney, in the same form as daily_bars."""
-    for m in em_markets(code):
-        url = ("https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=%s.%s&fields1=f1,f2,f3"
-               "&fields2=f51,f52,f53,f54,f55,f56&klt=101&fqt=0&lmt=%d&end=20500101") % (m, urllib.parse.quote(sym), days)
-        rows = (json.loads(fetch(url, referer="https://quote.eastmoney.com/", encoding="utf-8")).get("data") or {}).get("klines") or []
-        out = []
-        for r in rows:
-            day, o, c, hi, lo, v = r.split(",")[:6]  # Eastmoney order: date, open, close, high, low, volume
-            if min(float(o), float(c), float(hi), float(lo)) > 0:
-                out.append([day, round(float(o), 4), round(float(hi), 4), round(float(lo), 4), round(float(c), 4), int(float(v))])
-        if out:
-            return out
-    return []
-
-
 def parse_sina_daily(text):
     """Sina's US daily K-line JSONP (var _X=([{"d":..,"o":..,"h":..,"l":..,"c":..,"v":..}, ...]);) as daily_bars rows."""
     start, end = text.find("("), text.rfind(")")
@@ -661,6 +627,28 @@ def parse_sina_daily(text):
         if DATE_RE.match(str(r.get("d", ""))) and min(o, hi, lo, c) > 0:
             out.append([r["d"], round(o, 4), round(hi, 4), round(lo, 4), round(c, 4), int(v)])
     return out
+
+
+def nasdaq_bars(sym, days=320):
+    """Unadjusted daily bars of a US stock from Nasdaq, in the same form as daily_bars (oldest first); [] when it has none."""
+    end = dt.datetime.now(NY).date()
+    start = end - dt.timedelta(days=int(days * 1.5) + 10)
+    for kind in ("stocks", "etf"):
+        j = json.loads(fetch("https://api.nasdaq.com/api/quote/%s/historical?assetclass=%s&fromdate=%s&limit=%d&todate=%s"
+                             % (urllib.parse.quote(sym), kind, start, days + 10, end), referer="https://www.nasdaq.com/", encoding="utf-8"))
+        out = []
+        for r in (((j.get("data") or {}).get("tradesTable") or {}).get("rows")) or []:
+            try:
+                m, d, y = r["date"].split("/")
+                o, c, hi, lo = (float(str(r[k]).replace("$", "").replace(",", "")) for k in ("open", "close", "high", "low"))
+                v = int(str(r.get("volume") or "0").replace(",", "") or 0)
+            except (KeyError, ValueError):
+                continue
+            if min(o, c, hi, lo) > 0:
+                out.append(["%s-%s-%s" % (y, m, d), round(o, 4), round(hi, 4), round(lo, 4), round(c, 4), v])
+        if out:
+            return sorted(out)[-days:]
+    return []
 
 
 def sina_bars(sym, days=320):
@@ -683,12 +671,12 @@ def retrying(get, tries=3, wait=2):
 
 
 def pick_bars(sym, code):
-    """Daily bars of a US stock from the first two sources that answer, in the order Tencent, Sina, Eastmoney:
+    """Daily bars of a US stock from the first two sources that answer, in the order Tencent, Sina, Nasdaq:
     ([(name, short name, bars), ...], problems). The first is the one used; the second is only there to check it, so
     when Tencent is down the other two still check each other and nothing is left unchecked."""
     problems, got = [], []
     sources = (("腾讯财经", "腾讯", lambda n: daily_bars(sym, code, n)), ("新浪财经", "新浪", lambda n: sina_bars(sym, n)),
-               ("东方财富", "东方财富", lambda n: em_bars(sym, code, n)))
+               ("纳斯达克", "纳斯达克", lambda n: nasdaq_bars(sym, n)))
     for name, short, get in sources:
         if len(got) == 2:
             break
@@ -706,10 +694,10 @@ def pick_bars(sym, code):
 
 
 def second_source(sym, code, days):
-    """Daily bars from a source other than Tencent: Sina, else Eastmoney. Returns (name, bars, problems), where
+    """Daily bars from a source other than Tencent: Sina, else Nasdaq. Returns (name, bars, problems), where
     problems says what failed on the way; bars is [] when neither answered."""
     problems = []
-    for name, get in (("新浪财经", lambda: sina_bars(sym, days)), ("东方财富", lambda: em_bars(sym, code, days))):
+    for name, get in (("新浪财经", lambda: sina_bars(sym, days)), ("纳斯达克", lambda: nasdaq_bars(sym, days))):
         try:
             bars = get()
         except Exception as e:
@@ -781,19 +769,13 @@ def _tencent_fx(pair):
     return float(f[3])
 
 
-def _eastmoney_fx(secid):
-    d = json.loads(fetch("https://push2.eastmoney.com/api/qt/stock/get?secid=%s&fltt=2&fields=f43" % secid,
-                         referer="https://quote.eastmoney.com/", encoding="utf-8")).get("data") or {}
-    return float(d["f43"])
-
-
 def _open_fx(code):
     return float(json.loads(fetch("https://open.er-api.com/v6/latest/USD", encoding="utf-8"))["rates"][code])
 
 
 # Where each rate is taken from when the first source fails (Sina is the first for USD/HKD, Sina's bars for USD/CNY).
-FX_BACKUPS = {"USDHKD": (("腾讯财经", lambda: _tencent_fx("USDHKD")), ("东方财富", lambda: _eastmoney_fx("119.USDHKD")), ("open.er-api", lambda: _open_fx("HKD"))),
-              "USDCNY": (("腾讯财经", lambda: _tencent_fx("USDCNY")), ("东方财富", lambda: _eastmoney_fx("133.USDCNH")), ("open.er-api", lambda: _open_fx("CNY")))}
+FX_BACKUPS = {"USDHKD": (("腾讯财经", lambda: _tencent_fx("USDHKD")), ("open.er-api", lambda: _open_fx("HKD"))),
+              "USDCNY": (("腾讯财经", lambda: _tencent_fx("USDCNY")), ("open.er-api", lambda: _open_fx("CNY")))}
 
 
 def fx_backup(pair, lo, hi):
@@ -823,7 +805,7 @@ def fx_rates():
         pass
     r = fx_backup("USDHKD", 7.7, 7.9)
     if r is None:
-        raise ValueError("新浪、腾讯、东方财富、open.er-api 都取不到港元汇率")
+        raise ValueError("新浪、腾讯、open.er-api 都取不到港元汇率")
     return {"USDHKD": r}
 
 
@@ -865,8 +847,8 @@ def check_sources(today=None):
         ("新浪美元兑港元", "主", hkd),
         ("新浪美元兑人民币", "主", lambda: bars_check(lambda: [[b[0], 0, 0, 0, b[4]] for b in usdcny_bars("2026-01-01")], "美元兑人民币")),
         ("新浪黄金期货", "主", lambda: bars_check(lambda: [[b[0], 0, 0, 0, b[4]] for b in gold_bars()], "黄金")),
-        ("东方财富日 K 线", "备用", lambda: bars_check(lambda: em_bars("QQQM", "QQQM.OQ", 10), "QQQM")),
-        ("东方财富报价", "备用", lambda: "QQQM %.2f" % (em_quote("QQQM", "QQQM.OQ") or {})["price"]),
+        ("纳斯达克日 K 线", "备用", lambda: bars_check(lambda: nasdaq_bars("QQQM", 10), "QQQM")),
+        ("纳斯达克报价", "备用", lambda: "QQQM %.2f" % (nasdaq_quote("QQQM") or {})["price"]),
     ]
     out = []
     for name, role, run in checks:
@@ -953,7 +935,7 @@ def refresh_market(uid):
             if is_hk(s):
                 bars, bar_source = retrying(lambda: daily_bars(s, code)), "腾讯财经"
             else:
-                # the first two sources that answer (Tencent, Sina, Eastmoney): one is used, the other checks it
+                # the first two sources that answer (Tencent, Sina, Nasdaq): one is used, the other checks it
                 got, problems = pick_bars(s, code)
                 bars, bar_source = (got[0][2], got[0][0]) if got else ([], "腾讯财经")
                 other_name, other = (got[1][0], got[1][2]) if len(got) > 1 else ("", [])

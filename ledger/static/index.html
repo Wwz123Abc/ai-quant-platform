@@ -735,7 +735,7 @@ footer p { margin: 0 0 6px; }
 
   <section aria-labelledby="sys-h" id="sysSec" hidden>
     <div class="head-row">
-      <div class="title"><h2 id="sys-h">系统状态</h2><details class="help"><summary aria-label="系统状态说明">?</summary><div class="help-body"><p>只有你能看到，而且只在有项目需要留意时才出现；全部正常时不显示。每天 03:30 在服务器上备份数据库（保留 30 份），03:45 把最新一份复制到另一台服务器（保留 60 份），收到时会检查文件完整。</p><p>恢复演练：把异地备份恢复成一个临时账本、启动并核对记录数，证明备份真的能用；建议每季度做一次。</p><p>行情接口：每天 06:15 把腾讯、新浪、东方财富的每个接口各调用一次，检查数据拿得到、格式对、日期是最新的。主用和核对的接口必须正常；东方财富只是备用，不通时只做提示。</p></div></details></div>
+      <div class="title"><h2 id="sys-h">系统状态</h2><details class="help"><summary aria-label="系统状态说明">?</summary><div class="help-body"><p>只有你能看到，而且只在有项目需要留意时才出现；全部正常时不显示。每天 03:30 在服务器上备份数据库（保留 30 份），03:45 把最新一份复制到另一台服务器（保留 60 份），收到时会检查文件完整。</p><p>恢复演练：把异地备份恢复成一个临时账本、启动并核对记录数，证明备份真的能用；建议每季度做一次。</p><p>行情接口：每天 06:15 把腾讯、新浪、纳斯达克的每个接口各调用一次，检查数据拿得到、格式对、日期是最新的。主用和核对的接口必须正常；纳斯达克只是备用，不通时只做提示。</p></div></details></div>
     </div>
     <dl class="pnl-stats" id="sysStats"></dl>
   </section>
@@ -2330,7 +2330,7 @@ TAL|好未来|TAL Education
 
   // ---------- closes cross-checked with a second source ----------
   // On every refresh the server compares the last five daily closes of two independent sources (US stocks): Tencent and Sina,
-  // or whichever two of Tencent, Sina and Eastmoney answer.
+  // or whichever two of Tencent, Sina and Nasdaq answer.
   const checkBad = (sym) => { const k = state.checks[sym]; return !!(k && (k.unchecked || k.mismatches.length || k.missing.length || k.stale)); };
   function renderChecks(c) {
     const el = $("#checkLine"), held = c.syms.filter((x) => x.shares > 0 && state.checks[x.symbol]).map((x) => x.symbol);
@@ -2348,7 +2348,7 @@ TAL|好未来|TAL Education
     for (const sym of bad) {
       const k = state.checks[sym];
       if (k.unchecked) lines.push(esc(sym) + (k.reason === "fallback" ? "：腾讯取不到，已改用" + esc(k.source) + "，这次没有第二个来源可以核对"
-        : "：新浪财经和东方财富这次都取不到，没有完成核对（价格仍来自腾讯）"));
+        : "：新浪财经和纳斯达克这次都取不到，没有完成核对（价格仍来自腾讯）"));
       for (const [d, a, b] of k.mismatches) lines.push(esc(sym) + " " + md(d) + " 收盘：" + esc(k.source || "腾讯财经") + " " + nf3.format(a) + "，" + esc(k.against) + " " + nf3.format(b) + "，差 " + nf2.format(Math.abs(a / b - 1) * 100) + "%");
       if (k.missing.length) lines.push(esc(sym) + " 缺 " + k.missing.map(([d, who]) => md(d) + " 的" + who + "数据").join("、"));
       if (k.stale) lines.push(esc(sym) + " 最新收盘停在 " + (k.latest ? md(k.latest) : "—") + "，数据可能没有更新");
