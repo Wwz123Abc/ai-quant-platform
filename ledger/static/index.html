@@ -2105,13 +2105,13 @@ TAL|好未来|TAL Education
       const x = doc.data() || {}, bal = {};
       if (x.balances && typeof x.balances === "object") { for (const k of CASH_CCY) if (Number(x.balances[k]) > 0) bal[k] = Number(x.balances[k]); }
       else if (Number(x.amount) > 0) bal[x.currency === "HKD" ? "HKD" : x.currency === "CNY" ? "CNY" : "USD"] = Number(x.amount); // the single-currency records of the old cash table
-      return { id: doc.id, name: String(x.name || "活期账户"), bal, base: Object.assign({}, bal), date: /^\d{4}-\d{2}-\d{2}$/.test(x.date || "") ? x.date : "" };
+      return { id: doc.id, name: String(x.name || "活期账户"), bal, base: Object.assign({}, bal), date: /^\d{4}-\d{2}-\d{2}$/.test(x.date || "") ? x.date : "", asOf: String(x.asOf || "") };
     });
     if (state.pendingCash && !state.cash.some((a) => a.id === state.pendingCash)) state.pendingCash = null;
     render();
   }
-  // The USD of the HSBC account follows the US trades dated after the balance was last filled in (buys out, sells in, fees out).
-  // Typing a new balance re-anchors it to that day, so nothing is counted twice.
+  // The HSBC account follows what was recorded after its balance was last filled in (asOf, the moment it was typed):
+  // US buys and sells (fees out) and transfers in or out. Typing a new balance moves asOf to now, so nothing is counted twice.
   function cashWithTrades() {
     const acct = state.cash.find((a) => a.name.includes("汇丰"));
     for (const a of state.cash) {
@@ -2119,15 +2119,20 @@ TAL|好未来|TAL Education
       a.auto = 0;
     }
     if (acct && acct.date) {
-      let adj = 0;
+      const since = acct.asOf || acct.date + "T23:59:59.999Z", adj = { CNY: 0, HKD: 0, USD: 0 };
+      const fresh = (r) => String(r.createdAt || "") > since;
       for (const t of state.trades) {
-        if (!(t.currency === "USD" && t.date > acct.date)) continue;
+        if (t.currency !== "USD" || !fresh(t)) continue;
         const gross = (Number(t.shares) || 0) * (Number(t.price) || 0), fee = Number(t.fees) || 0;
-        adj += t.side === "sell" ? gross - fee : -(gross + fee);
+        if (t.side === "sell") adj.USD += gross - fee; else if (t.side === "buy") adj.USD -= gross + fee;
       }
-      acct.auto = adj;
-      const v = Math.round(((acct.base.USD || 0) + adj) * 100) / 100;
-      if (v > 0) acct.bal.USD = v; else delete acct.bal.USD;
+      for (const r of state.inflow) if (fresh(r) && adj[r.ccy] != null) adj[r.ccy] += r.dir === "out" ? -r.amt : r.amt;
+      acct.auto = adj.USD;
+      acct.autoHKD = adj.HKD;
+      for (const k of ["USD", "HKD"]) {
+        const v = Math.round(((acct.base[k] || 0) + adj[k]) * 100) / 100;
+        if (v > 0) acct.bal[k] = v; else delete acct.bal[k];
+      }
     }
     state.cash.sort((a, b) => cashUSD(b) - cashUSD(a) || a.name.localeCompare(b.name));
   }
@@ -2147,7 +2152,7 @@ TAL|好未来|TAL Education
         ? '<button class="mini danger" type="button" data-cact="confirm" data-id="' + id + '">确认删除</button><button class="mini" type="button" data-cact="cancel">取消</button>'
         : '<button class="mini" type="button" data-cact="del" data-id="' + id + '">删除</button>';
       return '<tr><td class="fname">' + esc(a.name) + "</td>" + cell("CNY") + cell("HKD") + cell("USD") + '<td class="num">' + money(cashUSD(a)) + "</td><td>" +
-        (a.date ? md(a.date) : "") + (a.auto ? '<div style="font-size:12px;color:var(--muted)">之后的美股买卖已自动计入 ' + (a.auto > 0 ? "+" : "−") + money(Math.abs(a.auto)) + "</div>" : "") + '</td><td><div class="acts">' + acts + "</div></td></tr>";
+        (a.date ? md(a.date) : "") + (a.auto ? '<div style="font-size:12px;color:var(--muted)">之后的买卖和转账已自动计入美元 ' + (a.auto > 0 ? "+" : "−") + money(Math.abs(a.auto)) + "</div>" : "") + '</td><td><div class="acts">' + acts + "</div></td></tr>";
     }).join("");
   }
   $("#cash").addEventListener("change", async (e) => {
@@ -2157,7 +2162,7 @@ TAL|好未来|TAL Education
     if (!a) return;
     if (!(v >= 0)) { setStatus("余额不能是负数，没有就填 0 或留空。", "err"); render(); return; }
     try {
-      await db.doc("cash/" + a.id).update({ balances: Object.assign({}, a.bal, { [el.dataset.ccy]: v }), date: todayUS() });
+      await db.doc("cash/" + a.id).update({ balances: Object.assign({}, a.bal, { [el.dataset.ccy]: v }), date: todayUS(), asOf: new Date().toISOString() });
       setStatus("已更新「" + a.name + "」的" + CCY_NAME[el.dataset.ccy] + "余额。", "ok");
     } catch (err) { setStatus(errText(err), "err"); render(); }
   });
@@ -2193,8 +2198,8 @@ TAL|好未来|TAL Education
     btn.disabled = true;
     try {
       const ex = state.cash.find((a) => a.name === name);
-      if (ex) await db.doc("cash/" + ex.id).update({ balances: Object.assign({}, ex.bal, bal), date: todayUS() });
-      else await db.collection("cash").add({ name, balances: bal, date: todayUS(), createdAt: new Date().toISOString() });
+      if (ex) await db.doc("cash/" + ex.id).update({ balances: Object.assign({}, ex.bal, bal), date: todayUS(), asOf: new Date().toISOString() });
+      else await db.collection("cash").add({ name, balances: bal, date: todayUS(), asOf: new Date().toISOString(), createdAt: new Date().toISOString() });
       say(ex ? "已更新“" + name + "”的余额。" : "已保存：" + name + "。", "ok");
       $("#cashForm").reset();
     } catch (err) { say(errText(err), "err"); } finally { btn.disabled = false; }
@@ -2204,7 +2209,7 @@ TAL|好未来|TAL Education
   function applyInflow(snap) {
     state.inflow = snap.docs.map((doc) => {
       const x = doc.data() || {};
-      return { id: doc.id, date: x.date, time: /^\d{2}:\d{2}$/.test(x.time || "") ? x.time : "", dir: x.dir === "out" ? "out" : "in", cny: Number(x.cny != null ? x.cny : x.cnyOut) || 0, ccy: x.currency === "HKD" ? "HKD" : "USD", amt: Number(x.amount), fee: Number(x.fee) || 0, note: x.note || "" };
+      return { id: doc.id, date: x.date, time: /^\d{2}:\d{2}$/.test(x.time || "") ? x.time : "", dir: x.dir === "out" ? "out" : "in", cny: Number(x.cny != null ? x.cny : x.cnyOut) || 0, ccy: x.currency === "HKD" ? "HKD" : "USD", amt: Number(x.amount), fee: Number(x.fee) || 0, note: x.note || "", createdAt: String(x.createdAt || "") };
     }).filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") && r.amt > 0).sort((a, b) => { const ka = a.date + " " + (a.time || "00:00"), kb = b.date + " " + (b.time || "00:00"); return ka < kb ? 1 : ka > kb ? -1 : 0; });
     if (state.pendingIn && !state.inflow.some((r) => r.id === state.pendingIn)) state.pendingIn = null;
     render();
