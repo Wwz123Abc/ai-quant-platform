@@ -18,6 +18,7 @@ notes belong to one account and only it can read them.
   python3 app.py vision-key                  # turn on screenshot import: asks for a DeepSeek or DashScope API key
   python3 app.py vision-key off              # turn it off and forget the key
 """
+import concurrent.futures
 import datetime as dt
 import hashlib
 import hmac
@@ -853,7 +854,7 @@ def refresh_market(uid):
                 put_doc(uid, "config", "main", {"cny": round(fxb[-1][4], 4)}, merge=True)
     except Exception as e:
         report["errors"]["人民币汇率"] = str(e)
-    for s in traded:
+    def one(s):  # one stock's history, check, splits and dividends; the stocks are fetched a few at a time, each call is a round trip
         try:
             code = (q.get(s) or {}).get("code") or s
             if is_hk(s):
@@ -881,7 +882,7 @@ def refresh_market(uid):
         except Exception as e:
             report["errors"][s + " 历史"] = str(e)
         if is_hk(s):
-            continue
+            return
         try:  # splits the records may be missing, and the cash dividends (SGOV's interest is credited from these); the page compares
             try:
                 divs = us_dividends(s)
@@ -891,6 +892,8 @@ def refresh_market(uid):
             put_doc(0, "actions", s, {"symbol": s, "splits": us_splits(s), "dividends": divs, "source": "新浪财经（拆股、合股、分红）", "updatedAt": now_iso()})
         except Exception as e:
             report["errors"][s + " 分红拆股"] = str(e)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(one, traded))
     return report
 
 
