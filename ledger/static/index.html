@@ -469,7 +469,7 @@ footer p { margin: 0 0 6px; }
 
   <section aria-labelledby="stk-h">
     <div class="head-row">
-      <div class="title"><h2 id="stk-h">股票</h2><details class="help"><summary aria-label="股票占比和盈亏怎么算">?</summary><div class="help-body"><p>每只股票的持有股数、成本、现价和盈亏（“占股票”是它占全部股票现值的多少）。港股按当前汇率折成美元。每只股票占总资产的比例看上面的“资产占比”圆盘，鼠标移上去可以看到。</p><p>浮动盈亏是相对剩余股数的平均成本；这只股票以前卖出赚的钱显示为“已实现”，收到的分红显示为“分红利息”，三者相加才是这只股票的总盈亏（都已扣费用），下面的柱状图画的就是每只股票的总盈亏。整个账户的总盈亏看上面“资产占比”里的“总盈亏”。SGOV 每月分红的利息按新浪的分红数据自动计入，不用手动记。</p><p>已经全部卖出的股票没有现值，不在表格里，但它们的已实现盈亏算进上面的盈亏。</p><p>点页面顶部的“刷新数据”更新现价和汇率。交易时段取盘中价（可能有几分钟延迟，标“盘中”），其他时间取最近一个交易日的收盘价。</p></div></details></div>
+      <div class="title"><h2 id="stk-h">股票</h2><details class="help"><summary aria-label="股票占比和盈亏怎么算">?</summary><div class="help-body"><p>每只股票的持有股数、成本、现价和盈亏（“占股票”是它占全部股票现值的多少）。港股按当前汇率折成美元。每只股票占总资产的比例看上面的“资产占比”圆盘，鼠标移上去可以看到。</p><p>浮动盈亏是相对剩余股数的平均成本；这只股票以前卖出赚的钱显示为“已实现”，收到的分红显示为“分红利息”，三者相加才是这只股票的总盈亏（都已扣费用）。下面的柱状图只画现在还持有的股票的“浮动 + 已实现”，不含分红，也不含已清仓的股票。整个账户的总盈亏看上面“资产占比”里的“总盈亏”。SGOV 每月分红的利息按新浪的分红数据自动计入，不用手动记。</p><p>已经全部卖出的股票没有现值，不在表格和柱状图里，但它们的已实现盈亏算进上面的总盈亏。</p><p>点页面顶部的“刷新数据”更新现价和汇率。交易时段取盘中价（可能有几分钟延迟，标“盘中”），其他时间取最近一个交易日的收盘价。</p></div></details></div>
       <p class="hint" id="stkSum"></p>
     </div>
     <div class="hold-scroll">
@@ -533,7 +533,7 @@ footer p { margin: 0 0 6px; }
 
   <section aria-labelledby="in-h">
     <div class="head-row">
-      <div class="title"><h2 id="in-h">出入金明细</h2><details class="help"><summary aria-label="出入金明细怎么算">?</summary><div class="help-body"><p>每次资金进出记一笔。入金：从国内银行转到券商或海外账户，记国内转出多少人民币、到账是哪个币种和金额。出金：从海外账户转回国内，记转出的币种和金额、国内收到多少人民币。人民币一栏填国内银行实际扣（或收）的总额，含手续费；汇率 = 人民币 ÷ 外币。外币账户之间直接转（比如兴业银行美元账户转到汇丰美元账户）没有人民币，人民币留空，只记外币金额。</p><p>汇总行：净入金 = 入金 − 出金；再把净到账的外币按现在的汇率折回人民币，和净入金比，差额就是换汇价差、手续费和汇率变动合在一起的结果。这里只是台账，不影响资产占比和盈亏。</p></div></details></div>
+      <div class="title"><h2 id="in-h">出入金明细</h2><details class="help"><summary aria-label="出入金明细怎么算">?</summary><div class="help-body"><p>每次资金进出记一笔。入金：从国内银行转到券商或海外账户，记国内转出多少人民币、到账是哪个币种和金额。出金：从海外账户转回国内，记转出的币种和金额、国内收到多少人民币。人民币一栏填国内银行实际扣（或收）的总额，含手续费；汇率 = 人民币 ÷ 外币。外币账户之间直接转（比如兴业银行美元账户转到汇丰美元账户）没有人民币，人民币留空，只记外币金额。每笔要填转账的时间（北京时间，精确到分钟）；以前没填时间的旧记录只显示日期。</p><p>汇总行：净入金 = 入金 − 出金；再把净到账的外币按现在的汇率折回人民币，和净入金比，差额就是换汇价差、手续费和汇率变动合在一起的结果。这里只是台账，不影响资产占比和盈亏。</p></div></details></div>
       <p class="hint" id="inSum"></p>
     </div>
     <div class="table-wrap">
@@ -655,6 +655,7 @@ footer p { margin: 0 0 6px; }
       <div class="fields">
         <div class="field"><label for="i-dir">方向</label><select id="i-dir"><option value="in">入金：国内 → 境外</option><option value="out">出金：境外 → 国内</option></select></div>
         <div class="field"><label for="i-date">日期</label><input id="i-date" type="date"></div>
+        <div class="field"><label for="i-time">时间（北京时间，精确到分钟）</label><input id="i-time" type="time"></div>
         <div class="field"><label for="i-out" id="i-out-lbl">转出人民币</label><input id="i-out" type="number" inputmode="decimal" step="any" min="0"><span class="sub" id="i-out-sub">国内银行实际扣的总额，含手续费。外币账户直接转出、没有人民币的，留空。</span></div>
         <div class="field"><label for="i-ccy" id="i-ccy-lbl">到账币种</label><select id="i-ccy"><option value="USD">美元</option><option value="HKD">港元</option></select></div>
         <div class="field"><label for="i-amt" id="i-amt-lbl">到账金额</label><input id="i-amt" type="number" inputmode="decimal" step="any" min="0"></div>
@@ -1019,6 +1020,7 @@ TAL|好未来|TAL Education
   const { dayDiff, addMonths, parseD, fmtD } = LedgerCalc;
   const addDays = (s, n) => { const dt = parseD(s); dt.setUTCDate(dt.getUTCDate() + n); return fmtD(dt); };
   const weekOf = (s) => { const dt = parseD(s); dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7)); return fmtD(dt); };
+  const bjNowHM = () => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());   // Beijing time, HH:MM
   const md = (s) => { const [, m, d] = s.split("-"); return Number(m) + "/" + Number(d); };
   // "Today" is the US Eastern date: trade dates, the latest point of the profit series and the calendar all follow
   // the US market day, so a Beijing morning does not start a new day before New York has traded it.
@@ -1290,15 +1292,16 @@ TAL|好未来|TAL Education
   function renderContrib(c) {
     const box = $("#stkPnl"), list = [];
     for (const s of c.syms) {
-      if (s.shares > 0 && !(Number(state.prices[s.symbol]) > 0)) continue;   // no price yet: its floating profit is unknown
-      const v = toUSD((s.shares > 0 ? s.unreal : 0) + s.realized + s.dividends, s.ccy);
-      if (Math.abs(v) >= 0.005) list.push({ sym: s.symbol, v, held: s.shares > 0 });
+      if (!(s.shares > 0)) continue;   // sold-out stocks are not drawn
+      if (!(Number(state.prices[s.symbol]) > 0)) continue;   // no price yet: its floating profit is unknown
+      const v = toUSD(s.unreal + s.realized, s.ccy);   // floating + realized only; dividends are left out
+      if (Math.abs(v) >= 0.005) list.push({ sym: s.symbol, v, held: true });
     }
     box.hidden = list.length < 2;
     if (box.hidden) return;
     list.sort((a, b) => b.v - a.v);
     const pos = Math.max(0, ...list.map((it) => it.v)), neg = Math.max(0, ...list.map((it) => -it.v)), span = pos + neg, zero = (neg / span) * 100;
-    box.innerHTML = "<h3>各股票的盈亏（浮动 + 已实现 + 分红，含已清仓）</h3>" + list.map((it) => {
+    box.innerHTML = "<h3>各股票的盈亏（浮动 + 已实现，不含分红和已清仓）</h3>" + list.map((it) => {
       const w = Math.max(0.6, (Math.abs(it.v) / span) * 100), left = it.v >= 0 ? zero : zero - w;
       return '<div class="cb-row" title="' + esc(it.sym) + (it.held ? "" : "（已清仓）") + " " + signed(it.v) + '"><span class="cb-n">' + esc(it.sym) + '</span><div class="cb-track" style="--zero:' + zero.toFixed(2) +
         '%"><i class="cb-bar ' + tone(it.v) + '" style="left:' + left.toFixed(2) + "%;width:" + w.toFixed(2) + '%"></i></div><span class="cb-v ' + tone(it.v) + '">' + signed(it.v) + "</span></div>";
@@ -2195,8 +2198,8 @@ TAL|好未来|TAL Education
   function applyInflow(snap) {
     state.inflow = snap.docs.map((doc) => {
       const x = doc.data() || {};
-      return { id: doc.id, date: x.date, dir: x.dir === "out" ? "out" : "in", cny: Number(x.cny != null ? x.cny : x.cnyOut) || 0, ccy: x.currency === "HKD" ? "HKD" : "USD", amt: Number(x.amount), fee: Number(x.fee) || 0, note: x.note || "" };
-    }).filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") && r.amt > 0).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+      return { id: doc.id, date: x.date, time: /^\d{2}:\d{2}$/.test(x.time || "") ? x.time : "", dir: x.dir === "out" ? "out" : "in", cny: Number(x.cny != null ? x.cny : x.cnyOut) || 0, ccy: x.currency === "HKD" ? "HKD" : "USD", amt: Number(x.amount), fee: Number(x.fee) || 0, note: x.note || "" };
+    }).filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") && r.amt > 0).sort((a, b) => { const ka = a.date + " " + (a.time || "00:00"), kb = b.date + " " + (b.time || "00:00"); return ka < kb ? 1 : ka > kb ? -1 : 0; });
     if (state.pendingIn && !state.inflow.some((r) => r.id === state.pendingIn)) state.pendingIn = null;
     render();
   }
@@ -2225,7 +2228,7 @@ TAL|好未来|TAL Education
       const acts = ro ? "" : state.pendingIn === r.id
         ? '<button class="mini danger" type="button" data-iact="confirm" data-id="' + id + '">确认删除</button><button class="mini" type="button" data-iact="cancel">取消</button>'
         : '<button class="mini" type="button" data-iact="del" data-id="' + id + '">删除</button>';
-      return "<tr><td>" + md(r.date) + "</td><td>" + (r.dir === "out" ? "出金" : "入金") + '</td><td class="num">' + (r.cny > 0 ? money(r.cny, "CNY") : '<span class="muted">—</span>') + '</td><td class="num">' + money(r.amt, r.ccy) + '</td><td class="num">' + (r.cny > 0 ? (r.cny / r.amt).toFixed(4) : '<span class="muted">—</span>') + '</td><td class="num">' +
+      return "<tr><td>" + md(r.date) + (r.time ? ' <span class="cap">' + r.time + "</span>" : "") + "</td><td>" + (r.dir === "out" ? "出金" : "入金") + '</td><td class="num">' + (r.cny > 0 ? money(r.cny, "CNY") : '<span class="muted">—</span>') + '</td><td class="num">' + money(r.amt, r.ccy) + '</td><td class="num">' + (r.cny > 0 ? (r.cny / r.amt).toFixed(4) : '<span class="muted">—</span>') + '</td><td class="num">' +
         (r.fee > 0 ? money(r.fee, "CNY") : "") + "</td><td>" + esc(r.note) + '</td><td><div class="acts">' + acts + "</div></td></tr>";
     }).join("");
   }
@@ -2256,19 +2259,22 @@ TAL|好未来|TAL Education
     const say = (t, k) => { const el = $("#inMsg"); el.textContent = t; el.dataset.kind = k || ""; };
     if (!db) { say("还连不上数据库，暂时不能保存。", "err"); return; }
     const dir = $("#i-dir").value === "out" ? "out" : "in", date = $("#i-date").value, cnyRaw = $("#i-out").value.trim(), cny = cnyRaw === "" ? 0 : parseFloat(cnyRaw), amount = parseFloat($("#i-amt").value), currency = $("#i-ccy").value, feeRaw = $("#i-fee").value.trim(), fee = feeRaw === "" ? 0 : parseFloat(feeRaw);
+    const time = $("#i-time").value;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { say("请填日期。", "err"); return; }
+    if (!/^\d{2}:\d{2}$/.test(time)) { say("请填时间（北京时间，精确到分钟）。", "err"); return; }
     if (!(amount > 0)) { say("外币金额要填，要大于 0。", "err"); return; }
     if (!(cny >= 0)) { say("人民币金额不能是负数；外币账户直转、没有人民币的，留空。", "err"); return; }
     if (!(fee >= 0) || fee > cny) { say(cny > 0 ? "手续费不能是负数，也不能比人民币金额还多。" : "手续费是人民币，没有人民币金额时不用填。", "err"); return; }
     const btn = $("#inSave");
     btn.disabled = true;
     try {
-      await db.collection("inflow").add(Object.assign({ dir, date, currency, amount, fee, note: $("#i-note").value.trim().slice(0, 120), createdAt: new Date().toISOString() }, cny > 0 ? { cny } : {}));
-      say("已保存：" + md(date) + (cny > 0 ? (dir === "out" ? " 出金 " + money(amount, currency) + "，国内收到 " + money(cny, "CNY") : " 入金 国内转出 " + money(cny, "CNY") + "，到账 " + money(amount, currency)) + "，汇率 " + (cny / amount).toFixed(4)
+      await db.collection("inflow").add(Object.assign({ dir, date, time, currency, amount, fee, note: $("#i-note").value.trim().slice(0, 120), createdAt: new Date().toISOString() }, cny > 0 ? { cny } : {}));
+      say("已保存：" + md(date) + " " + time + (cny > 0 ? (dir === "out" ? " 出金 " + money(amount, currency) + "，国内收到 " + money(cny, "CNY") : " 入金 国内转出 " + money(cny, "CNY") + "，到账 " + money(amount, currency)) + "，汇率 " + (cny / amount).toFixed(4)
         : (dir === "out" ? " 出金 " : " 入金 ") + money(amount, currency) + "（外币账户直转，没有人民币金额）") + "。", "ok");
       const keep = $("#i-date").value;
       $("#inForm").reset();
       $("#i-date").value = keep;
+      $("#i-time").value = bjNowHM();
       $("#i-dir").dispatchEvent(new Event("change"));
     } catch (err) { say(errText(err), "err"); } finally { btn.disabled = false; }
   });
@@ -2601,6 +2607,7 @@ TAL|好未来|TAL Education
     $("#tradeForm").hidden = kind !== "stk"; $("#fixForm").hidden = kind !== "bond" && kind !== "deposit";
     $("#cashForm").hidden = kind !== "cash"; $("#inForm").hidden = kind !== "inflow";
     if (kind === "inflow" && !$("#i-date").value) $("#i-date").value = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(new Date()); // the transfer is made on a Beijing day
+    if (kind === "inflow" && !$("#i-time").value) $("#i-time").value = bjNowHM();
     $("#fs-bond").hidden = !bond; $("#fs-dep").hidden = bond;
     $("#x-name").placeholder = bond ? "例如：美国国债 4.25% 2029/6/30" : "例如：美元定期 12 个月";
   }));
