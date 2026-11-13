@@ -2096,10 +2096,31 @@ TAL|好未来|TAL Education
       const x = doc.data() || {}, bal = {};
       if (x.balances && typeof x.balances === "object") { for (const k of CASH_CCY) if (Number(x.balances[k]) > 0) bal[k] = Number(x.balances[k]); }
       else if (Number(x.amount) > 0) bal[x.currency === "HKD" ? "HKD" : x.currency === "CNY" ? "CNY" : "USD"] = Number(x.amount); // the single-currency records of the old cash table
-      return { id: doc.id, name: String(x.name || "活期账户"), bal, date: /^\d{4}-\d{2}-\d{2}$/.test(x.date || "") ? x.date : "" };
-    }).sort((a, b) => cashUSD(b) - cashUSD(a) || a.name.localeCompare(b.name));
+      return { id: doc.id, name: String(x.name || "活期账户"), bal, base: Object.assign({}, bal), date: /^\d{4}-\d{2}-\d{2}$/.test(x.date || "") ? x.date : "" };
+    });
     if (state.pendingCash && !state.cash.some((a) => a.id === state.pendingCash)) state.pendingCash = null;
     render();
+  }
+  // The USD of the HSBC account follows the US trades dated after the balance was last filled in (buys out, sells in, fees out).
+  // Typing a new balance re-anchors it to that day, so nothing is counted twice.
+  function cashWithTrades() {
+    const acct = state.cash.find((a) => a.name.includes("汇丰"));
+    for (const a of state.cash) {
+      a.bal = Object.assign({}, a.base);
+      a.auto = 0;
+    }
+    if (acct && acct.date) {
+      let adj = 0;
+      for (const t of state.trades) {
+        if (!(t.currency === "USD" && t.date > acct.date)) continue;
+        const gross = (Number(t.shares) || 0) * (Number(t.price) || 0), fee = Number(t.fees) || 0;
+        adj += t.side === "sell" ? gross - fee : -(gross + fee);
+      }
+      acct.auto = adj;
+      const v = Math.round(((acct.base.USD || 0) + adj) * 100) / 100;
+      if (v > 0) acct.bal.USD = v; else delete acct.bal.USD;
+    }
+    state.cash.sort((a, b) => cashUSD(b) - cashUSD(a) || a.name.localeCompare(b.name));
   }
   function renderCash() {
     const tb = $("#cash tbody"), ro = !db || state.canWrite === false;
@@ -2117,7 +2138,7 @@ TAL|好未来|TAL Education
         ? '<button class="mini danger" type="button" data-cact="confirm" data-id="' + id + '">确认删除</button><button class="mini" type="button" data-cact="cancel">取消</button>'
         : '<button class="mini" type="button" data-cact="del" data-id="' + id + '">删除</button>';
       return '<tr><td class="fname">' + esc(a.name) + "</td>" + cell("CNY") + cell("HKD") + cell("USD") + '<td class="num">' + money(cashUSD(a)) + "</td><td>" +
-        (a.date ? md(a.date) : "") + '</td><td><div class="acts">' + acts + "</div></td></tr>";
+        (a.date ? md(a.date) : "") + (a.auto ? '<div style="font-size:12px;color:var(--muted)">之后的美股买卖已自动计入 ' + (a.auto > 0 ? "+" : "−") + money(Math.abs(a.auto)) + "</div>" : "") + '</td><td><div class="acts">' + acts + "</div></td></tr>";
     }).join("");
   }
   $("#cash").addEventListener("change", async (e) => {
@@ -2253,6 +2274,7 @@ TAL|好未来|TAL Education
   });
 
   function render() {
+    cashWithTrades();
     const list = sortedTrades();
     const c = compute(list);
     renderQuote(c);
