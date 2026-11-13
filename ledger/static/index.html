@@ -2538,7 +2538,8 @@ TAL|好未来|TAL Education
     const shares = parseFloat($("#f-qty").value);
     const px = parseFloat($("#f-price").value);
     const feeRaw = $("#f-fee").value.trim();
-    const fees = feeRaw === "" ? 0 : parseFloat(feeRaw);
+    let fees = feeRaw === "" ? 0 : parseFloat(feeRaw);
+    if (side === "sell" && !isHK(symbol) && fees === 0) fees = 0.01; // the owner's rule: a US sale is never saved with no fee
     const note = $("#f-note").value.trim().slice(0, 120);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { formMsg("请选择成交日期。", "err"); return; }
     if (!symbol) { formMsg("认不出这个股票。美股填 AAPL、BRK.B 这样的代码，港股填 0700 这样的数字，或者从下拉列表里选。", "err"); return; }
