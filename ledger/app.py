@@ -580,6 +580,58 @@ def em_quote(sym, code):
     return None
 
 
+def sina_quote(sym):
+    """Latest US price from Sina's real-time quote as {price, date}: the day is the New York day of the quote's time."""
+    text = fetch("https://hq.sinajs.cn/list=gb_" + sym.lower().replace(".", "$"), referer="https://finance.sina.com.cn/")
+    f = text.split('="', 1)[1].rsplit('"', 1)[0].split(",")
+    price = float(f[1])
+    if not price > 0:
+        raise ValueError("no price")
+    at = dt.datetime.strptime(f[3], "%Y-%m-%d %H:%M:%S").replace(tzinfo=ZoneInfo("Asia/Shanghai")).astimezone(ZoneInfo("America/New_York"))
+    return {"price": price, "date": at.date().isoformat()}
+
+
+def nasdaq_quote(sym):
+    """Last sale from Nasdaq's quote service as {price, date}, or None when it does not know the symbol."""
+    for kind in ("stocks", "etf"):
+        j = json.loads(fetch("https://api.nasdaq.com/api/quote/%s/info?assetclass=%s" % (urllib.parse.quote(sym), kind),
+                             referer="https://www.nasdaq.com/", encoding="utf-8"))
+        p = ((j.get("data") or {}).get("primaryData")) or {}
+        m = re.search(r"([A-Za-z]{3}) (\d{1,2}), (\d{4})", str(p.get("lastTradeTimestamp") or ""))
+        try:
+            price = float(str(p.get("lastSalePrice") or "").replace("$", "").replace(",", ""))
+        except ValueError:
+            continue
+        if price > 0 and m:
+            return {"price": price, "date": dt.datetime.strptime(" ".join(m.groups()), "%b %d %Y").date().isoformat()}
+    return None
+
+
+# The sources tried in turn for a US price Tencent did not give: Eastmoney, Sina, Nasdaq.
+BACKUP_QUOTES = (("东方财富", lambda s: em_quote(s, s)), ("新浪财经", sina_quote), ("纳斯达克", nasdaq_quote))
+
+
+def backup_quote(sym):
+    """A price for one US stock from the first backup source that has it, as quotes() gives it plus "source"; None if none does."""
+    for name, get in BACKUP_QUOTES:
+        try:
+            x = get(sym)
+        except Exception:
+            x = None
+        if x and x.get("price", 0) > 0:
+            return {"price": x["price"], "date": x["date"], "currency": "USD", "name": "", "code": sym,
+                    "kind": "live" if in_session(sym) else "close", "source": name}
+    return None
+
+
+def safe_quotes(symbols):
+    """quotes(), but a Tencent outage gives every symbol an error instead of raising, so the backups can take over."""
+    try:
+        return quotes(symbols)
+    except Exception as e:
+        return {}, {s: "腾讯财经取不到：%s" % str(e)[:80] for s in symbols}
+
+
 def em_bars(sym, code, days=320):
     """Unadjusted daily bars of a US stock from Eastmoney, in the same form as daily_bars."""
     for m in em_markets(code):
@@ -724,15 +776,55 @@ def usdcny_bars(since="2005-07-21"):
     return out
 
 
+def _tencent_fx(pair):
+    f = fetch("https://qt.gtimg.cn/q=wh" + pair).split('="', 1)[1].split("~")
+    return float(f[3])
+
+
+def _eastmoney_fx(secid):
+    d = json.loads(fetch("https://push2.eastmoney.com/api/qt/stock/get?secid=%s&fltt=2&fields=f43" % secid,
+                         referer="https://quote.eastmoney.com/", encoding="utf-8")).get("data") or {}
+    return float(d["f43"])
+
+
+def _open_fx(code):
+    return float(json.loads(fetch("https://open.er-api.com/v6/latest/USD", encoding="utf-8"))["rates"][code])
+
+
+# Where each rate is taken from when the first source fails (Sina is the first for USD/HKD, Sina's bars for USD/CNY).
+FX_BACKUPS = {"USDHKD": (("腾讯财经", lambda: _tencent_fx("USDHKD")), ("东方财富", lambda: _eastmoney_fx("119.USDHKD")), ("open.er-api", lambda: _open_fx("HKD"))),
+              "USDCNY": (("腾讯财经", lambda: _tencent_fx("USDCNY")), ("东方财富", lambda: _eastmoney_fx("133.USDCNH")), ("open.er-api", lambda: _open_fx("CNY")))}
+
+
+def fx_backup(pair, lo, hi):
+    """The rate of pair from the first backup source that answers with a plausible number, or None."""
+    for _, get in FX_BACKUPS[pair]:
+        try:
+            r = get()
+        except Exception:
+            continue
+        if lo <= r <= hi:
+            return r
+    return None
+
+
 def fx_rates():
-    text = fetch("https://hq.sinajs.cn/list=fx_susdhkd", referer="https://finance.sina.com.cn/")
-    rates = {}
-    for line in text.split(";"):
-        if "hq_str_fx_s" in line and '="' in line:
-            name = line.split("hq_str_fx_s", 1)[1].split("=", 1)[0]
-            f = line.split('="', 1)[1].rstrip('"').split(",")
-            rates[name.upper()] = float(f[1])
-    return rates
+    try:
+        text = fetch("https://hq.sinajs.cn/list=fx_susdhkd", referer="https://finance.sina.com.cn/")
+        rates = {}
+        for line in text.split(";"):
+            if "hq_str_fx_s" in line and '="' in line:
+                name = line.split("hq_str_fx_s", 1)[1].split("=", 1)[0]
+                f = line.split('="', 1)[1].rstrip('"').split(",")
+                rates[name.upper()] = float(f[1])
+        if 7.7 <= rates.get("USDHKD", 0) <= 7.9:
+            return rates
+    except Exception:
+        pass
+    r = fx_backup("USDHKD", 7.7, 7.9)
+    if r is None:
+        raise ValueError("新浪、腾讯、东方财富、open.er-api 都取不到港元汇率")
+    return {"USDHKD": r}
 
 
 def check_sources(today=None):
@@ -803,15 +895,11 @@ def refresh_market(uid):
     traded = sorted({s for s in (str(t.get("symbol", "")).upper() for t in trades) if SYMBOL_RE.match(s)})
     symbols = sorted(set(traded) | {s for s in (cfg.get("prices") or {}) if SYMBOL_RE.match(s)})
     report = {"updated": {}, "kept_manual": [], "errors": {}, "history": {}}
-    q, errs = quotes(symbols)
+    q, errs = safe_quotes(symbols)
     for s in [s for s in errs if not is_hk(s)]:
-        try:
-            x = em_quote(s, s)
-        except Exception:
-            x = None
+        x = backup_quote(s)
         if x:
-            q[s] = {"price": x["price"], "date": x["date"], "currency": "USD", "name": "", "code": s, "kind": "live" if in_session(s) else "close",
-                    "source": "东方财富"}
+            q[s] = x
             del errs[s]
             continue
         name, bars, _ = second_source(s, s, 3)
@@ -853,7 +941,12 @@ def refresh_market(uid):
             if 5 <= fxb[-1][4] <= 9:  # the page turns RMB balances and transfers into USD with this
                 put_doc(uid, "config", "main", {"cny": round(fxb[-1][4], 4)}, merge=True)
     except Exception as e:
-        report["errors"]["人民币汇率"] = str(e)
+        r = fx_backup("USDCNY", 5, 9)
+        if r is not None:   # the bars failed: the live rate from a backup still keeps the page's RMB conversion current
+            put_doc(uid, "config", "main", {"cny": round(r, 4)}, merge=True)
+            report["usdcny"] = {"rate": r, "date": "", "source": "备用"}
+        else:
+            report["errors"]["人民币汇率"] = str(e)
     def one(s):  # one stock's history, check, splits and dividends; the stocks are fetched a few at a time, each call is a round trip
         try:
             code = (q.get(s) or {}).get("code") or s
@@ -909,7 +1002,11 @@ def refresh_quotes(uid, now=None):
     live = [s for s in symbols if in_session(s, now) or s in was_live]  # a stock whose session just ended gets its close once
     if not live:
         return {}
-    q, _ = quotes(live)
+    q, errs = safe_quotes(live)
+    for s in [s for s in errs if not is_hk(s)]:   # Tencent did not give it: the backups
+        x = backup_quote(s)
+        if x:
+            q[s] = x
     prices, meta, changed = dict(cfg.get("prices") or {}), dict(cfg.get("quotes") or {}), {}
     for s, x in q.items():
         old = meta.get(s) or {}
@@ -918,7 +1015,7 @@ def refresh_quotes(uid, now=None):
         if prices.get(s) == x["price"] and old.get("kind") == x["kind"] and old.get("date") == x["date"]:
             continue
         prices[s] = x["price"]
-        meta[s] = {"date": x["date"], "kind": x["kind"], "source": "腾讯财经", "currency": x["currency"], "name": x["name"] or old.get("name", "")}
+        meta[s] = {"date": x["date"], "kind": x["kind"], "source": x.get("source", "腾讯财经"), "currency": x["currency"], "name": x["name"] or old.get("name", "")}
         changed[s] = x["price"]
     if changed:
         put_doc(uid, "config", "main", {"prices": prices, "quotes": meta, "updatedAt": now_iso()}, merge=True)
