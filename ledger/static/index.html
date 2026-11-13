@@ -2120,7 +2120,8 @@ TAL|好未来|TAL Education
     }
     if (acct && acct.date) {
       const since = acct.asOf || acct.date + "T23:59:59.999Z", adj = { CNY: 0, HKD: 0, USD: 0 };
-      const fresh = (r) => String(r.createdAt || "") > since;
+      // Recorded after the balance was typed, and not dated before that day (an old trade filled in later is already in the balance).
+      const fresh = (r) => String(r.createdAt || "") > since && String(r.date || fixedStart(r) || "") >= since.slice(0, 10);
       for (const t of state.trades) {
         if (t.currency !== "USD" || !fresh(t)) continue;
         const gross = (Number(t.shares) || 0) * (Number(t.price) || 0), fee = Number(t.fees) || 0;
