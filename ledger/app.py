@@ -47,8 +47,7 @@ USER_COLLS = {"trades", "fixed", "cash", "inflow", "config", "reading", "plan"}
 SHARED_COLLS = {"history", "candles", "watch", "actions", "checks"}  # market data: written only by the server, uid 0
 PAGES = {"/": "index.html", "/index.html": "index.html", "/reading": "reading.html", "/account": "account.html"}
 PUBLIC_PAGES = {"/privacy": "privacy.html"}
-ASSETS = {"calc.js": "text/javascript; charset=utf-8", "sitenav.js": "text/javascript; charset=utf-8",
-          "bg-fuchun-1.jpg": "image/jpeg", "bg-qianli1-1.jpg": "image/jpeg", "bg-qianli2-1.jpg": "image/jpeg", "bg-mayuan-1.jpg": "image/jpeg"}  # background paintings (public domain); the -1 is their version
+ASSETS = {"calc.js": "text/javascript; charset=utf-8", "sitenav.js": "text/javascript; charset=utf-8"}
 ASSET_LINK_RE = re.compile(rb"/assets/([A-Za-z0-9_.-]+\.js)(?:\?v=[A-Za-z0-9]*)?")
 _asset_versions = {}
 
