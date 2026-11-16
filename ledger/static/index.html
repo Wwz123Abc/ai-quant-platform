@@ -428,6 +428,7 @@ body { background: linear-gradient(var(--paper-a), var(--paper-b)) fixed; }
 @media (min-width: 700px) { .ink-mist { animation: ink-mist 18s linear infinite alternate; } }
 @keyframes ink-mist { to { transform: translateX(12%); } }
 .wrap { position: relative; z-index: 1; }
+.wrap > header { margin-bottom: -20px; }
 /* Frosted glass: the white boxes are see-through and blur what is behind them, so the ink background shows and the text stays readable. */
 :root { --glass: rgba(255, 255, 255, .5); --glass-soft: rgba(255, 255, 255, .38); --glass-edge: rgba(255, 255, 255, .55); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --glass: rgba(25, 33, 42, .5); --glass-soft: rgba(25, 33, 42, .38); --glass-edge: rgba(255, 255, 255, .08); } }
