@@ -78,6 +78,9 @@ button.navlink:disabled { opacity: .6; cursor: default; }
 #entry > *, #importDlg > *, #optClose > * { min-width: 0; }
 #entry::backdrop, #importDlg::backdrop, #optClose::backdrop { background: rgba(15, 20, 30, .45); }
 #optClose { width: min(420px, calc(100vw - 32px)); }
+.pd-chart svg { display: block; width: 100%; height: auto; }
+.pd-chart text { font-size: 10px; fill: var(--muted); }
+#predTable th, #predTable td { padding: 10px 8px; }
 .dlg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .dlg-x { font: inherit; font-size: 16px; line-height: 1; width: 36px; height: 36px; flex: none; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--muted); cursor: pointer; }
 .linkbtn { font: inherit; font-size: 13px; background: none; border: 0; padding: 0 0 10px; color: var(--accent); cursor: pointer; text-decoration: underline; display: block; }
@@ -627,6 +630,36 @@ input, select { background: var(--glass); }
         <tbody><tr><td colspan="7" class="empty">正在读取…</td></tr></tbody>
       </table>
     </div>
+  </section>
+
+  <section aria-labelledby="pred-h">
+    <div class="head-row">
+      <div class="title"><h2 id="pred-h">期权预测</h2><details class="help"><summary aria-label="期权预测怎么用">?</summary><div class="help-body"><p>输入期权数据，再改“假设标的价格”（拖滑块或直接填），看这张期权是赚还是亏。可以从上面的持仓里选一张自动带入，也可以手动填一张还没买的。</p><p>“预测日期”那天的价值用 Black-Scholes 公式估算，要填隐含波动率（券商 App 的期权详情里有，没有的话先按 40%–60% 试）。到期那天的价值就是内在价值：标的价 − 行权价，低于行权价就是 0，不需要波动率。</p><p>这只是估算，不构成预测：公式假设波动率不变、不分红，真实期权价还会受买卖价差和波动率变化影响。盈亏按买入成本（含手续费）算，没有扣平仓手续费。这里的输入不会保存。</p></div></details></div>
+      <p class="hint" id="predSum"></p>
+    </div>
+    <form id="pred" novalidate onsubmit="return false">
+      <div class="fields">
+        <div class="field wide"><label for="pd-pick">用哪张期权</label><select id="pd-pick"><option value="">手动输入</option></select></div>
+        <div class="field"><label for="pd-s">标的现价（美元）</label><input id="pd-s" type="number" inputmode="decimal" step="any" min="0"></div>
+        <div class="field"><label for="pd-k">行权价（美元）</label><input id="pd-k" type="number" inputmode="decimal" step="any" min="0"></div>
+        <div class="field"><label for="pd-exp">到期日</label><input id="pd-exp" type="date"></div>
+        <div class="field"><label for="pd-prem">买入价（每股权利金）</label><input id="pd-prem" type="number" inputmode="decimal" step="any" min="0"></div>
+        <div class="field"><label for="pd-n">张数</label><input id="pd-n" type="number" inputmode="numeric" step="1" min="1" value="1"></div>
+        <div class="field"><label for="pd-fee">手续费（美元）</label><input id="pd-fee" type="number" inputmode="decimal" step="any" min="0" value="0"></div>
+        <div class="field"><label for="pd-iv">隐含波动率（%）</label><input id="pd-iv" type="number" inputmode="decimal" step="any" min="1" value="50"></div>
+        <div class="field"><label for="pd-date">预测日期</label><input id="pd-date" type="date"></div>
+        <div class="field"><label for="pd-r">无风险利率（%）</label><input id="pd-r" type="number" inputmode="decimal" step="any" min="0" value="4"></div>
+        <div class="field wide"><label for="pd-x">假设标的价格（美元）</label><input id="pd-x" type="number" inputmode="decimal" step="any" min="0"><input id="pd-range" type="range" min="0" max="1" step="any" value="0" aria-label="拖动改变假设标的价格" style="width:100%;margin-top:8px"></div>
+      </div>
+      <dl class="pnl-stats" id="predStats" hidden></dl>
+      <div class="pd-chart" id="predChart"></div>
+      <div class="table-wrap" id="predTableBox" hidden>
+        <table id="predTable">
+          <thead><tr><th class="num">标的涨跌</th><th class="num">标的价格</th><th class="num">预测日期期权价</th><th class="num">预测日期盈亏</th><th class="num">到期盈亏</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </form>
   </section>
 
   <section aria-labelledby="in-h">
@@ -2584,6 +2617,92 @@ TAL|好未来|TAL Education
     } catch (err) { say(errText(err), "err"); } finally { btn.disabled = false; }
   });
 
+  // ---------- option scenario calculator: move the underlying's price, see the profit or loss (nothing is saved) ----------
+  const normCdf = (x) => {
+    const t = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989423 * Math.exp((-x * x) / 2);
+    const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+    return x > 0 ? 1 - p : p;
+  };
+  function bsCall(S, K, T, r, v) {
+    if (!(S > 0) || !(K > 0)) return 0;
+    if (!(T > 0) || !(v > 0)) return Math.max(S - K, 0);
+    const sq = v * Math.sqrt(T), d1 = (Math.log(S / K) + (r + (v * v) / 2) * T) / sq, d2 = d1 - sq;
+    return S * normCdf(d1) - K * Math.exp(-r * T) * normCdf(d2);
+  }
+  let predKey = "";
+  function fillPredPick() {
+    const sel = $("#pd-pick"), open = state.options.filter((o) => !o.closeDate), key = open.map((o) => o.id).join(",");
+    if (key === predKey) return;
+    predKey = key;
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">手动输入</option>' + open.map((o) => '<option value="' + esc(o.id) + '">' + esc(o.symbol) + " 认购 " + nf2.format(o.strike) + "，" + md(o.expiry) + " 到期，" + o.contracts + " 张</option>").join("");
+    if (open.some((o) => o.id === cur)) sel.value = cur;
+  }
+  $("#pd-pick").addEventListener("change", () => {
+    const o = state.options.find((x) => x.id === $("#pd-pick").value);
+    if (!o) return;
+    $("#pd-k").value = o.strike; $("#pd-exp").value = o.expiry; $("#pd-prem").value = o.premium; $("#pd-n").value = o.contracts; $("#pd-fee").value = o.fees;
+    const px = Number(state.prices[o.symbol]);
+    if (px > 0) { $("#pd-s").value = px; $("#pd-x").value = px; }
+    renderPredict(true);
+  });
+  function renderPredict(resetRange) {
+    const num = (id) => parseFloat($(id).value), S = num("#pd-s"), K = num("#pd-k"), prem = num("#pd-prem"), n = Math.floor(num("#pd-n")), fee = num("#pd-fee") || 0, iv = num("#pd-iv") / 100, rate = (num("#pd-r") || 0) / 100;
+    const exp = $("#pd-exp").value, okD = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || "");
+    if (!$("#pd-date").value) $("#pd-date").value = todayUS();
+    let date = $("#pd-date").value;
+    const stats = $("#predStats"), chart = $("#predChart"), tbox = $("#predTableBox"), rng = $("#pd-range");
+    chart.innerHTML = ""; stats.hidden = true; tbox.hidden = true; $("#predSum").textContent = "";
+    if (!(S > 0 && K > 0 && prem > 0 && n >= 1 && okD(exp) && iv > 0)) { $("#predSum").textContent = "填完标的现价、行权价、到期日、买入价、张数和波动率后，这里显示结果。"; return; }
+    if (!okD(date) || date > exp) date = exp;
+    let X = num("#pd-x");
+    // the slider covers 50% to 160% of today's price; a typed price outside it is still used
+    const lo = S * 0.5, hi = S * 1.6;
+    rng.min = lo; rng.max = hi; rng.step = S / 400;
+    if (resetRange || !(X > 0)) { X = S; $("#pd-x").value = S; }
+    rng.value = X;
+    const T = Math.max(0, dayDiff(date, exp)) / 365, cost = prem * OPT_MULT * n + fee;
+    const valueAt = (price, t) => bsCall(price, K, t, rate, iv), pnl = (v) => v * OPT_MULT * n - cost;
+    const vNow = valueAt(X, T), pNow = pnl(vNow), pExp = pnl(Math.max(X - K, 0)), be = K + prem + fee / (OPT_MULT * n);
+    $("#predSum").textContent = "成本 " + money(cost) + " · 到期盈亏平衡价 " + money(be) + "（" + pct((be / S - 1) * 100) + "）";
+    stats.hidden = false;
+    stats.innerHTML = stat("假设标的价格", money(X), "", pct((X / S - 1) * 100) + " · 现价 " + money(S)) +
+      stat(md(date) + " 的期权价", money(vNow), "", "每股 · 一张合约 " + money(vNow * OPT_MULT)) +
+      stat(md(date) + " 的盈亏", signed(pNow), tone(pNow), pct((pNow / cost) * 100)) +
+      stat("到期（" + md(exp) + "）的盈亏", signed(pExp), tone(pExp), pct((pExp / cost) * 100) + (X <= K ? " · 标的没超过行权价，作废" : ""));
+    // chart: profit or loss against the underlying's price, on the prediction date and at expiry
+    const W = 600, H = 230, L = 52, R = 12, Tp = 12, B = 24, N = 70, xs = [], a = [], b = [];
+    const x0 = S * 0.6, x1 = S * 1.5;
+    for (let i = 0; i <= N; i++) { const px = x0 + ((x1 - x0) * i) / N; xs.push(px); a.push(pnl(valueAt(px, T))); b.push(pnl(Math.max(px - K, 0))); }
+    const all = a.concat(b, [0]), ymin = Math.min(...all), ymax = Math.max(...all), span = ymax - ymin || 1;
+    const sx = (v) => L + ((v - x0) / (x1 - x0)) * (W - L - R), sy = (v) => Tp + (1 - (v - ymin) / span) * (H - Tp - B);
+    const line = (arr) => arr.map((v, i) => (i ? "L" : "M") + sx(xs[i]).toFixed(1) + " " + sy(v).toFixed(1)).join(" ");
+    const xm = Math.min(Math.max(X, x0), x1);
+    chart.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="标的价格和盈亏的关系图">' +
+      '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + sy(0) + '" y2="' + sy(0) + '" stroke="var(--line)" stroke-width="1.5"/>' +
+      '<path d="' + line(b) + '" fill="none" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="5 4"/>' +
+      '<path d="' + line(a) + '" fill="none" stroke="var(--accent)" stroke-width="2.2"/>' +
+      '<line x1="' + sx(S) + '" x2="' + sx(S) + '" y1="' + Tp + '" y2="' + (H - B) + '" stroke="var(--line)" stroke-dasharray="2 4"/>' +
+      '<line x1="' + sx(xm) + '" x2="' + sx(xm) + '" y1="' + Tp + '" y2="' + (H - B) + '" stroke="var(--c-opt)" stroke-width="1.5"/>' +
+      '<circle cx="' + sx(xm) + '" cy="' + sy(pNow) + '" r="4" fill="var(--c-opt)"/>' +
+      '<text x="' + (L - 6) + '" y="' + (sy(ymax) + 4) + '" text-anchor="end">' + signed(ymax).replace(".00", "") + '</text>' +
+      '<text x="' + (L - 6) + '" y="' + (sy(ymin) + 3) + '" text-anchor="end">' + signed(ymin).replace(".00", "") + '</text>' +
+      '<text x="' + (L - 6) + '" y="' + (sy(0) - 4) + '" text-anchor="end">0</text>' +
+      '<text x="' + L + '" y="' + (H - 6) + '">' + money(x0).replace(".00", "") + '</text><text x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end">' + money(x1).replace(".00", "") + '</text>' +
+      '<text x="' + (W - R - 4) + '" y="' + (Tp + 10) + '" text-anchor="end" style="fill:var(--accent)">实线：' + md(date) + '　<tspan style="fill:var(--muted)">虚线：到期</tspan></text></svg>';
+    tbox.hidden = false;
+    $("#predTable tbody").innerHTML = [-30, -20, -10, -5, 0, 5, 10, 20, 30, 50].map((ch) => {
+      const px = S * (1 + ch / 100), v = valueAt(px, T), p1 = pnl(v), p2 = pnl(Math.max(px - K, 0));
+      return "<tr><td class=\"num\">" + pct(ch) + '</td><td class="num">' + money(px) + '</td><td class="num">' + money(v) + '</td><td class="num"><span class="' + tone(p1) + '">' + signed(p1) + '</span><span class="cap ' + tone(p1) + '">' + pct((p1 / cost) * 100) + '</span></td><td class="num"><span class="' + tone(p2) + '">' + signed(p2) + '</span><span class="cap ' + tone(p2) + '">' + pct((p2 / cost) * 100) + "</span></td></tr>";
+    }).join("");
+  }
+  $("#pred").addEventListener("input", (e) => {
+    const id = e.target.id;
+    if (id === "pd-range") { $("#pd-x").value = Math.round(parseFloat(e.target.value) * 100) / 100; renderPredict(); return; }
+    if (id === "pd-s") { $("#pd-x").value = $("#pd-s").value; renderPredict(true); return; }
+    renderPredict();
+  });
+
   function render() {
     cashWithTrades();
     const list = sortedTrades();
@@ -2596,6 +2715,8 @@ TAL|好未来|TAL Education
     renderHoldings(c);
     renderFixed();
     renderOptions();
+    fillPredPick();
+    renderPredict();
     renderCash();
     renderInflow();
     renderLog(list);
