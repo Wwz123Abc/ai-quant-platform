@@ -424,6 +424,7 @@ body { background: linear-gradient(var(--paper-a), var(--paper-b)) fixed; }
 .ink-bg svg { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 62%; }
 .ink-sun { position: absolute; right: 16%; top: 11%; width: clamp(72px, 12vw, 170px); aspect-ratio: 1.9; opacity: var(--sun-o); filter: drop-shadow(0 2px 6px rgba(0,0,0,.18)); transform: rotate(-4deg); }
 .ink-sun .ink-flag { position: static; width: 100%; height: 100%; display: block; border-radius: 2px; }
+.ink-bg svg.ink-birds { left: auto; bottom: auto; right: 38%; top: 9%; width: clamp(54px, 6vw, 84px); height: auto; opacity: .55; }
 .ink-mist { position: absolute; left: -20%; width: 140%; height: 110px; bottom: 22%; background: linear-gradient(90deg, transparent, var(--mist), transparent); filter: blur(16px); }
 @media (min-width: 700px) { .ink-mist { animation: ink-mist 18s linear infinite alternate; } }
 @keyframes ink-mist { to { transform: translateX(12%); } }
@@ -476,10 +477,22 @@ input, select { background: var(--glass); }
 <svg viewBox="0 0 800 300" preserveAspectRatio="none"><defs>
 <linearGradient id="inkA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--m1);stop-opacity:.55"/><stop offset="1" style="stop-color:var(--m1);stop-opacity:0"/></linearGradient>
 <linearGradient id="inkB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--m2);stop-opacity:.8"/><stop offset="1" style="stop-color:var(--m2);stop-opacity:.05"/></linearGradient>
-<linearGradient id="inkC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--m3);stop-opacity:1"/><stop offset="1" style="stop-color:var(--m3);stop-opacity:.1"/></linearGradient></defs>
-<path d="M0 200 L90 120 L150 170 L240 70 L330 160 L420 100 L520 180 L610 90 L700 150 L800 110 L800 300 L0 300Z" fill="url(#inkA)"/>
-<path d="M0 230 L110 160 L200 210 L300 130 L400 200 L500 150 L610 220 L720 160 L800 200 L800 300 L0 300Z" fill="url(#inkB)"/>
-<path d="M0 270 L130 230 L240 262 L360 215 L470 258 L600 225 L720 262 L800 240 L800 300 L0 300Z" fill="url(#inkC)"/></svg>
+<linearGradient id="inkC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--m3);stop-opacity:1"/><stop offset="1" style="stop-color:var(--m3);stop-opacity:.1"/></linearGradient>
+<linearGradient id="inkD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--m1);stop-opacity:.28"/><stop offset="1" style="stop-color:var(--m1);stop-opacity:0"/></linearGradient>
+<filter id="inkBlur" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="9"/></filter></defs>
+<path d="M0 150 C50 146 96 112 150 108 C196 105 214 124 252 116 C300 106 330 78 382 74 C420 72 440 92 476 100 C520 109 548 90 596 84 C648 78 690 104 740 106 C770 107 790 100 800 98 L800 300 L0 300Z" fill="url(#inkD)"/>
+<path d="M0 190 C40 172 72 122 122 118 C152 116 168 142 204 128 C244 112 272 72 322 62 C352 57 374 80 394 106 C422 140 452 122 482 104 C522 82 562 98 592 122 C627 150 662 112 702 98 C742 86 776 110 800 126 L800 300 L0 300Z" fill="url(#inkA)"/>
+<path d="M322 62 C352 57 374 80 394 106 C402 117 412 126 424 130 C380 124 345 104 322 62Z M702 98 C742 86 776 110 800 126 L800 140 C770 128 730 120 702 98Z M122 118 C152 116 168 142 204 128 C190 148 150 150 122 118Z" style="fill:var(--m2);fill-opacity:.16"/>
+<g fill="none" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke:var(--m2);stroke-opacity:.34" stroke-width="1"><path vector-effect="non-scaling-stroke" d="M322 66 C318 84 312 104 304 124"/><path vector-effect="non-scaling-stroke" d="M334 70 C334 92 330 112 322 134"/><path vector-effect="non-scaling-stroke" d="M346 76 C350 96 352 116 346 140"/><path vector-effect="non-scaling-stroke" d="M118 124 C112 138 106 150 98 164"/><path vector-effect="non-scaling-stroke" d="M130 124 C128 140 124 152 116 168"/><path vector-effect="non-scaling-stroke" d="M700 104 C694 118 688 130 680 144"/><path vector-effect="non-scaling-stroke" d="M714 104 C712 120 708 132 702 148"/></g>
+<ellipse cx="250" cy="150" rx="230" ry="13" fill="#fff" fill-opacity=".5" filter="url(#inkBlur)"/>
+<path d="M0 236 C50 216 92 172 152 166 C192 162 217 192 257 181 C302 169 332 132 387 129 C432 127 452 166 492 179 C532 191 562 161 612 151 C662 141 702 176 742 183 C772 189 790 201 800 206 L800 300 L0 300Z" fill="url(#inkB)"/>
+<path d="M387 129 C432 127 452 166 492 179 C470 182 430 170 410 150Z M152 166 C192 162 217 192 257 181 C235 200 180 195 152 166Z M612 151 C662 141 702 176 742 183 C705 188 650 175 612 151Z" style="fill:var(--m3);fill-opacity:.14"/>
+<g fill="none" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke:var(--m3);stroke-opacity:.3" stroke-width="1.1"><path vector-effect="non-scaling-stroke" d="M330 140 C345 152 352 166 350 182"/><path vector-effect="non-scaling-stroke" d="M360 134 C372 150 376 168 372 186"/><path vector-effect="non-scaling-stroke" d="M160 172 C176 184 182 198 178 214"/><path vector-effect="non-scaling-stroke" d="M610 156 C622 168 626 184 622 202"/><path vector-effect="non-scaling-stroke" d="M640 152 C650 166 652 180 648 196"/><path vector-effect="non-scaling-stroke" d="M420 136 C432 150 438 166 436 182"/><path vector-effect="non-scaling-stroke" d="M390 134 C396 148 398 160 394 174"/><path vector-effect="non-scaling-stroke" d="M580 160 C590 172 594 184 590 196"/><path vector-effect="non-scaling-stroke" d="M200 178 C206 188 208 198 204 208"/></g>
+<ellipse cx="560" cy="210" rx="260" ry="12" fill="#fff" fill-opacity=".42" filter="url(#inkBlur)"/>
+<ellipse cx="110" cy="236" rx="190" ry="11" fill="#fff" fill-opacity=".4" filter="url(#inkBlur)"/>
+<path d="M0 276 C60 262 120 249 180 253 C240 257 280 271 340 263 C400 255 440 237 500 241 C560 245 600 263 670 259 C730 255 770 247 800 251 L800 300 L0 300Z" fill="url(#inkC)"/>
+<g style="fill:var(--m3);fill-opacity:.85"><ellipse cx="128" cy="251" rx="5" ry="3.2"/><ellipse cx="138" cy="250" rx="4" ry="3.6"/><ellipse cx="147" cy="252" rx="3.4" ry="2.8"/><ellipse cx="486" cy="240" rx="5" ry="3.4"/><ellipse cx="496" cy="239" rx="4" ry="3.8"/><ellipse cx="505" cy="241" rx="3.2" ry="2.6"/><ellipse cx="690" cy="258" rx="4.6" ry="3"/><ellipse cx="699" cy="257" rx="3.6" ry="3.2"/></g></svg>
+<svg class="ink-birds" viewBox="0 0 80 40" fill="none" stroke-linecap="round" style="stroke:var(--m3)" stroke-width="1.4"><path d="M6 20 Q12 12 18 20 Q24 12 30 20"/><path d="M40 10 Q45 4 50 10 Q55 4 60 10"/><path d="M52 30 Q56 25 60 30 Q64 25 68 30"/></svg>
 <div class="ink-mist"></div></div>
 <aside class="motto motto-r" aria-hidden="true"><span>善战者胜于易胜者也</span></aside>
 <aside class="motto motto-l" aria-hidden="true"><span>知可以战与不可以战者胜</span></aside>
