@@ -427,9 +427,9 @@ body { background: linear-gradient(var(--paper-a), var(--paper-b)) fixed; }
 @keyframes ink-mist { to { transform: translateX(12%); } }
 .wrap { position: relative; z-index: 1; }
 /* Frosted glass: the white boxes are see-through and blur what is behind them, so the ink background shows and the text stays readable. */
-:root { --glass: rgba(255, 255, 255, .68); --glass-soft: rgba(255, 255, 255, .5); --glass-edge: rgba(255, 255, 255, .55); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --glass: rgba(25, 33, 42, .68); --glass-soft: rgba(25, 33, 42, .5); --glass-edge: rgba(255, 255, 255, .08); } }
-:root[data-theme="dark"] { --glass: rgba(25, 33, 42, .68); --glass-soft: rgba(25, 33, 42, .5); --glass-edge: rgba(255, 255, 255, .08); }
+:root { --glass: rgba(255, 255, 255, .5); --glass-soft: rgba(255, 255, 255, .38); --glass-edge: rgba(255, 255, 255, .55); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --glass: rgba(25, 33, 42, .5); --glass-soft: rgba(25, 33, 42, .38); --glass-edge: rgba(255, 255, 255, .08); } }
+:root[data-theme="dark"] { --glass: rgba(25, 33, 42, .5); --glass-soft: rgba(25, 33, 42, .38); --glass-edge: rgba(255, 255, 255, .08); }
 .mixbox, .quote, .table-wrap, .hold-scroll, .cal, .pnl-chart, .contrib, form, .hints, .pnl-stats div {
   background: var(--glass); border-color: var(--glass-edge); -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2); }
 .pnl-stats { background: transparent; border: 0; gap: 10px; overflow: visible; }
