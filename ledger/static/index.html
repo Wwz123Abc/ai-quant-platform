@@ -462,28 +462,28 @@ input, select { background: var(--glass); }
 #entry form, #importDlg form, #optClose form { text-shadow: none; }
 /* Text colour of the daytime page: deep indigo instead of near-black (the green and red figures keep theirs). */
 :root { --ink: #1D3A63; }
-/* Blue dusk look (always on, whatever the system setting): a twilight sky from deep blue at the top through azure to a sky-blue glow at the
+/* Black-to-blue night look (always on, whatever the system setting): a twilight sky from black at the top through midnight to a deep blue glow at the
    horizon, nothing black; the cards are frosted-glass panels with a thin light edge, and a few faint stars sit in the upper sky. */
 :root[data-theme="dark"] {
-  --paper-a: #1F3A6C; --paper-b: #2B5A9A; --bg: #1F3A6C; --surface: #28497F; --line: rgba(190, 205, 245, .22);
-  --ink: #F1F4FB; --muted: #AEB9D6; --accent: #A9C4F2; --accent-soft: rgba(169, 196, 242, .2);
-  --m1: #35598F; --m2: #2D4F85; --m3: #264578; --mist: rgba(200, 215, 255, .08);
-  --glass: rgba(255, 255, 255, .07); --glass-soft: rgba(255, 255, 255, .09); --glass-edge: rgba(200, 215, 255, .2);
+  --paper-a: #05080F; --paper-b: #0E2342; --bg: #070B14; --surface: #0F1829; --line: rgba(190, 205, 245, .22);
+  --ink: #EEF2FA; --muted: #9CA9C4; --accent: #A9C4F2; --accent-soft: rgba(169, 196, 242, .2);
+  --m1: #1B2C48; --m2: #14233C; --m3: #0E1A2E; --mist: rgba(200, 215, 255, .08);
+  --glass: rgba(255, 255, 255, .05); --glass-soft: rgba(255, 255, 255, .07); --glass-edge: rgba(170, 200, 255, .16);
 }
 body {
   background:
-    radial-gradient(1000px 520px at 50% 108%, rgba(90, 175, 235, .34), transparent 68%),
-    radial-gradient(900px 520px at 10% -10%, rgba(80, 150, 245, .3), transparent 62%),
-    radial-gradient(760px 480px at 94% 4%, rgba(70, 190, 230, .18), transparent 62%),
-    linear-gradient(#1C3563, #26498A 55%, #2F6AA8);
+    radial-gradient(1000px 520px at 50% 108%, rgba(40, 110, 200, .30), transparent 68%),
+    radial-gradient(900px 520px at 10% -10%, rgba(50, 100, 200, .20), transparent 62%),
+    radial-gradient(760px 480px at 94% 4%, rgba(60, 130, 210, .12), transparent 62%),
+    linear-gradient(#030509, #08101E 50%, #0E2342);
   background-attachment: fixed;
 }
-:root[data-theme="dark"] #sitenav { --sn-bg: rgba(22, 48, 96, .72); --sn-ink: #F1F4FB; --sn-mute: #AEB9D6; --sn-line: rgba(200, 215, 255, .2); --sn-accent: #A9C4F2; --sn-wash: rgba(255, 255, 255, .1);
+:root[data-theme="dark"] #sitenav { --sn-bg: rgba(5, 9, 18, .78); --sn-ink: #F1F4FB; --sn-mute: #AEB9D6; --sn-line: rgba(200, 215, 255, .2); --sn-accent: #A9C4F2; --sn-wash: rgba(255, 255, 255, .1);
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 :root[data-theme="dark"] .mixbox, :root[data-theme="dark"] .quote, :root[data-theme="dark"] .table-wrap, :root[data-theme="dark"] .hold-scroll,
 :root[data-theme="dark"] .cal, :root[data-theme="dark"] .pnl-chart, :root[data-theme="dark"] .contrib, :root[data-theme="dark"] .hints,
 :root[data-theme="dark"] .pnl-stats div {
-  background: var(--glass); border-color: var(--glass-edge); text-shadow: none; box-shadow: 0 6px 24px rgba(8, 28, 70, .2);
+  background: var(--glass); border-color: var(--glass-edge); text-shadow: none; box-shadow: 0 6px 24px rgba(0, 0, 0, .35);
   -webkit-backdrop-filter: blur(12px) saturate(1.15); backdrop-filter: blur(12px) saturate(1.15); }
 body::before {
   content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
