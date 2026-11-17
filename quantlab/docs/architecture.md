@@ -34,7 +34,7 @@ src/quantlab/trading/              自动交易
   broker.py     券商接口 + 内置模拟券商；订单、持仓、净值、审计日志（trading.db）
   engine.py     订单生成、逐笔风控、数据检查、回撤熔断、模式和实盘门槛
   daily.py      每日交易步骤：结算 → 估值 → 月末调仓
-src/quantlab/scheduler.py          每周任务（周二）：持仓股票的 AI 研报 → 到期的模拟账户分析 → 记录所有模拟账户 → 交易步骤 → 持仓检查
+src/quantlab/scheduler.py          每周任务（周二）：持仓个股（不含 ETF）的 AI 研报 → 到期的模拟账户分析 → 记录所有模拟账户 → 交易步骤 → 持仓检查
         │
         ▼
 src/quantlab/storage.py            SQLite 连接 + 版本化迁移（PRAGMA user_version）

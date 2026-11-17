@@ -450,6 +450,8 @@ class FakeHeld:
     def __init__(self, monkeypatch, symbols, fail=False):
         from quantlab.holdings import ledger as hl
         monkeypatch.setattr(hl, "configured", lambda: True)
+        from quantlab.core import cn_data
+        monkeypatch.setattr(cn_data, "is_etf", lambda s: s in {"QQQM", "SGOV", "VOO"})
 
         def load(refresh=False):
             if fail:
@@ -461,13 +463,13 @@ class FakeHeld:
 def test_every_held_us_stock_is_queued_each_week_and_a_repeat_of_the_same_close_is_not(monkeypatch):
     monkeypatch.setattr(engine, "available", lambda: True)
     monkeypatch.setattr(engine, "configured", lambda: True)
-    FakeHeld(monkeypatch, ["QQQM", "BAC", "0700"])
-    market = {"QQQM": bars(300, seed=1), "BAC": bars(40, seed=2)}
+    FakeHeld(monkeypatch, ["QQQM", "BAC", "AAPL", "0700"])
+    market = {"QQQM": bars(300, seed=1), "BAC": bars(40, seed=2), "AAPL": bars(40, seed=3)}
     load = lambda sym, refresh=False: market[data.normalize(sym)]
     from quantlab.scheduler import queue_holdings
     ac = ledger.connect()
     q, notes = queue_holdings(ac, load, NOW)
-    assert len(q) == 2                                              # QQQM and BAC; the Hong Kong code is skipped
+    assert len(q) == 2                                              # BAC and AAPL; the ETF (QQQM) and the Hong Kong code are skipped
     assert any("0700" in n and "不是美股代码" in n for n in notes)
     q2, notes2 = queue_holdings(ac, load, NOW)                      # same close again: nothing new is paid for
     assert q2 == [] and any("已经" in n for n in notes2)
@@ -504,7 +506,7 @@ def test_the_job_does_not_run_blind_when_the_data_source_is_down_and_runs_anyway
 def test_the_cash_stock_gets_no_weekly_research_report(monkeypatch):
     monkeypatch.setattr(engine, "available", lambda: True)
     monkeypatch.setattr(engine, "configured", lambda: True)
-    FakeHeld(monkeypatch, ["QQQM", "SGOV"])
+    FakeHeld(monkeypatch, ["AAPL", "QQQM", "SGOV"])
     from quantlab.scheduler import queue_holdings
     ac = ledger.connect()
     q, notes = queue_holdings(ac, lambda sym, refresh=False: bars(300, seed=1), NOW)

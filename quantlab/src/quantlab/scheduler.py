@@ -54,8 +54,18 @@ def queue_due_analyses(paper_con, ai_con, load, now=None):
     return queued, notes
 
 
+def _is_fund(sym, pol):
+    """Whether sym is an ETF: Tencent's quote says so; when the quote cannot be read, a symbol the holding rules treat as a fund
+    (a target weight or no cap) counts as one."""
+    from .core import cn_data
+    try:
+        return cn_data.is_etf(sym)
+    except QuantLabError:
+        return sym in pol["targets"] or sym in pol["uncapped"]
+
+
 def queue_holdings(ai_con, load, now=None):
-    """Queues a fresh analysis of every US stock the ledger says you hold, at the latest close: one report per stock per
+    """Queues a fresh analysis of every US single stock (not ETFs) the ledger says you hold, at the latest close: one report per stock per
     close, so a repeat of the same close is noted, not paid for twice. Own switch (QUANTLAB_AI_WEEKLY_HOLDINGS), apart from
     the paper account's. Over-budget, unreadable or non-US symbols are noted and skipped."""
     queued, notes = [], []
@@ -71,12 +81,15 @@ def queue_holdings(ai_con, load, now=None):
         held = hledger.positions(hledger.load(refresh=True))
     except QuantLabError as e:
         return queued, ["读不到账本，跳过持仓股票的 AI 研报：%s" % e]
+    pol = policy.load()
     for p in held:
         sym = p["symbol"]
         if sym == policy.RESERVE:  # SGOV is the cash: no research report for it
             continue
         if not re.fullmatch(r"[A-Z][A-Z.\-]*", sym):
             notes.append("%s 不是美股代码，AI 研报暂不支持，跳过" % sym)
+            continue
+        if _is_fund(sym, pol):  # the weekly report is for single stocks only (the owner asked, 2026-11-17)
             continue
         try:
             queued.append(ledger.enqueue(ai_con, sym, load(sym).index[-1].date().isoformat(), "schedule", now))
