@@ -462,35 +462,38 @@ input, select { background: var(--glass); }
 #entry form, #importDlg form, #optClose form { text-shadow: none; }
 /* Text colour of the daytime page: deep indigo instead of near-black (the green and red figures keep theirs). */
 :root { --ink: #1D3A63; }
-/* Night look (always on, whatever the system setting): deep midnight blue instead of grey-black, a soft blue and violet glow at the top,
-   and a faint scatter of stars that fades out toward the bottom. */
+/* Dusk look (always on, whatever the system setting): a twilight sky from slate blue at the top through indigo to a dusty rose glow at the
+   horizon, nothing black; the cards are frosted-glass panels with a thin light edge, and a few faint stars sit in the upper sky. */
 :root[data-theme="dark"] {
-  --paper-a: #0C1226; --paper-b: #04060D; --bg: #0C1226; --surface: #121A30; --line: #232E4A;
-  --ink: #E8ECF5; --muted: #8E9AB4; --accent: #8DB2EA; --accent-soft: #1A2744;
-  --m1: #2A3552; --m2: #1B2540; --m3: #121A2E; --mist: rgba(120, 150, 225, .07);
-  --glass: rgba(18, 26, 48, .5); --glass-soft: rgba(18, 26, 48, .4); --glass-edge: rgba(150, 175, 230, .12);
+  --paper-a: #25345C; --paper-b: #3A3F6E; --bg: #25345C; --surface: #2E3C69; --line: rgba(190, 205, 245, .22);
+  --ink: #F1F4FB; --muted: #AEB9D6; --accent: #A9C4F2; --accent-soft: rgba(169, 196, 242, .2);
+  --m1: #3C4A78; --m2: #34416D; --m3: #2D3963; --mist: rgba(200, 215, 255, .08);
+  --glass: rgba(255, 255, 255, .07); --glass-soft: rgba(255, 255, 255, .09); --glass-edge: rgba(200, 215, 255, .2);
 }
 body {
   background:
-    radial-gradient(900px 520px at 12% -8%, rgba(72, 104, 200, .26), transparent 62%),
-    radial-gradient(760px 480px at 92% 2%, rgba(142, 102, 206, .15), transparent 62%),
-    linear-gradient(var(--paper-a), var(--paper-b));
+    radial-gradient(1000px 520px at 50% 108%, rgba(214, 138, 138, .34), transparent 68%),
+    radial-gradient(900px 520px at 10% -10%, rgba(110, 150, 235, .28), transparent 62%),
+    radial-gradient(760px 480px at 94% 4%, rgba(160, 120, 220, .2), transparent 62%),
+    linear-gradient(#22305A, #323A6C 55%, #4A4476);
   background-attachment: fixed;
 }
-:root[data-theme="dark"] #sitenav { --sn-bg: rgba(8, 12, 26, .82); --sn-ink: #E8ECF5; --sn-mute: #8E9AB4; --sn-line: #232E4A; --sn-accent: #8DB2EA; --sn-wash: #1A2744;
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+:root[data-theme="dark"] #sitenav { --sn-bg: rgba(30, 42, 82, .72); --sn-ink: #F1F4FB; --sn-mute: #AEB9D6; --sn-line: rgba(200, 215, 255, .2); --sn-accent: #A9C4F2; --sn-wash: rgba(255, 255, 255, .1);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+:root[data-theme="dark"] .mixbox, :root[data-theme="dark"] .quote, :root[data-theme="dark"] .table-wrap, :root[data-theme="dark"] .hold-scroll,
+:root[data-theme="dark"] .cal, :root[data-theme="dark"] .pnl-chart, :root[data-theme="dark"] .contrib, :root[data-theme="dark"] .hints,
+:root[data-theme="dark"] .pnl-stats div {
+  background: var(--glass); border-color: var(--glass-edge); text-shadow: none; box-shadow: 0 6px 24px rgba(10, 16, 40, .18);
+  -webkit-backdrop-filter: blur(12px) saturate(1.15); backdrop-filter: blur(12px) saturate(1.15); }
 body::before {
   content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
   background-image:
-    radial-gradient(1px 1px at 22px 34px, rgba(255, 255, 255, .75), transparent),
-    radial-gradient(1px 1px at 96px 126px, rgba(255, 255, 255, .5), transparent),
-    radial-gradient(1.5px 1.5px at 168px 64px, rgba(214, 226, 255, .7), transparent),
-    radial-gradient(1px 1px at 236px 176px, rgba(255, 255, 255, .55), transparent),
+    radial-gradient(1px 1px at 22px 34px, rgba(255, 255, 255, .7), transparent),
+    radial-gradient(1.5px 1.5px at 168px 64px, rgba(225, 235, 255, .65), transparent),
     radial-gradient(1px 1px at 61px 211px, rgba(255, 236, 200, .55), transparent),
-    radial-gradient(1.5px 1.5px at 330px 40px, rgba(255, 255, 255, .6), transparent),
-    radial-gradient(1px 1px at 380px 270px, rgba(214, 226, 255, .5), transparent);
-  background-size: 270px 230px, 270px 230px, 270px 230px, 270px 230px, 270px 230px, 430px 330px, 430px 330px;
-  -webkit-mask-image: linear-gradient(#000, rgba(0, 0, 0, .15) 75%, transparent); mask-image: linear-gradient(#000, rgba(0, 0, 0, .15) 75%, transparent);
+    radial-gradient(1.5px 1.5px at 330px 40px, rgba(255, 255, 255, .6), transparent);
+  background-size: 270px 230px, 270px 230px, 270px 230px, 430px 330px;
+  -webkit-mask-image: linear-gradient(#000, transparent 55%); mask-image: linear-gradient(#000, transparent 55%);
 }
 /* Page font: Noto Sans SC Bold (open source, SIL OFL) cut down to the characters the site uses; other characters fall back to the system font. */
 @font-face { font-family: "SansCN"; src: url(/assets/font-sans700-1.woff2) format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
