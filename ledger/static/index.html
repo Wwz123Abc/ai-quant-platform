@@ -421,10 +421,11 @@ footer p { margin: 0 0 6px; }
   #impText { font-size: 16px; }
 }
 /* Ink-wash background: paper, layered mountains and a red sun, fixed behind the page (darker when the system is dark). */
-:root { --paper-a: #F4EFE6; --paper-b: #E6DFD1; --m1: #8E9AA3; --m2: #4C5A63; --m3: #1F2A30; --sun: #C0392B; --sun-o: .85; --mist: rgba(255, 255, 255, .55); }
+:root { --paper-a: #FFFFFF; --paper-b: #FFFFFF; --m1: #8E9AA3; --m2: #4C5A63; --m3: #1F2A30; --sun: #C0392B; --sun-o: .85; --mist: rgba(255, 255, 255, .55); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --paper-a: #171D23; --paper-b: #0D1217; --m1: #6F7F8A; --m2: #3E4C56; --m3: #28333B; --sun: #B8433A; --sun-o: .6; --mist: rgba(255, 255, 255, .10); } }
 :root[data-theme="dark"] { --paper-a: #171D23; --paper-b: #0D1217; --m1: #6F7F8A; --m2: #3E4C56; --m3: #28333B; --sun: #B8433A; --sun-o: .6; --mist: rgba(255, 255, 255, .10); }
 body { background: linear-gradient(var(--paper-a), var(--paper-b)) fixed; }
+.ink-bg { display: none; }
 .ink-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .ink-bg svg { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 62%; }
 .ink-sun { position: absolute; right: 16%; top: 11%; width: clamp(72px, 12vw, 170px); aspect-ratio: 1.9; opacity: var(--sun-o); filter: drop-shadow(0 2px 6px rgba(0,0,0,.18)); transform: rotate(-4deg); }
