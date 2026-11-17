@@ -2202,7 +2202,8 @@ TAL|好未来|TAL Education
     const W = Math.max(280, box.clientWidth || 600), H = 168, L = 6, R = 64, T = 10, B = 22, w = W - L - R, h = H - T - B;
     const dev = Math.max(Math.max(...d.v.map((x) => Math.abs(x - d.base))) * 1.15, d.base * 0.0005);
     const X = (t) => L + ((t - d.x0) / (d.x1 - d.x0)) * w, Y = (v) => T + (1 - (v - (d.base - dev)) / (2 * dev)) * h;
-    const last = d.v[d.v.length - 1], up = last >= d.base, color = up ? "var(--up)" : "var(--down)";
+    // A single stock is coloured against your average cost (green above it, red below); the portfolio against the previous close.
+    const ref = d.cost > 0 ? d.cost : d.base, last = d.v[d.v.length - 1], up = last >= ref, color = up ? "var(--up)" : "var(--down)";
     const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", "0 0 " + W + " " + H);
     svg.setAttribute("role", "img");
@@ -2210,8 +2211,8 @@ TAL|好未来|TAL Education
     const add = (name, attrs, text) => { const n = document.createElementNS(NS, name); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text != null) n.textContent = text; svg.appendChild(n); return n; };
     const fmt = (v) => (d.money ? money(v) : cur(d.ccy) + nf2.format(v));
     const pts = d.t.map((t, i) => X(t).toFixed(1) + "," + Y(d.v[i]).toFixed(1));
-    // The line is green above the previous close and red below it, however the day ends; the fill fades towards that line.
-    const yb = Y(d.base), poly = X(d.t[0]).toFixed(1) + "," + yb.toFixed(1) + " " + pts.join(" ") + " " + X(d.t[d.t.length - 1]).toFixed(1) + "," + yb.toFixed(1);
+    // The line is green above the reference (your cost for one stock, else the previous close) and red below it; the fill fades towards that line.
+    const yb = Math.min(T + h, Math.max(T, Y(ref))), ybase = Y(d.base), poly = X(d.t[0]).toFixed(1) + "," + yb.toFixed(1) + " " + pts.join(" ") + " " + X(d.t[d.t.length - 1]).toFixed(1) + "," + yb.toFixed(1);
     const defs = add("defs", {});
     const part = (parent, name, attrs) => { const n = document.createElementNS(NS, name); for (const k in attrs) n.setAttribute(k, attrs[k]); parent.appendChild(n); return n; };
     for (const [id, col, ya] of [["tlGU", "var(--up)", T], ["tlGD", "var(--down)", T + h]]) {
@@ -2226,12 +2227,12 @@ TAL|好未来|TAL Education
       part(g, "polygon", { points: poly, style: "fill: url(#" + grad + ")" });
       part(g, "polyline", { points: pts.join(" "), fill: "none", stroke: col, "stroke-width": "1.6", "stroke-linejoin": "round" });
     }
-    add("line", { x1: L, x2: L + w, y1: yb, y2: yb, stroke: "var(--muted)", "stroke-dasharray": "4 4", "stroke-width": "1", opacity: "0.7" });
+    add("line", { x1: L, x2: L + w, y1: ybase, y2: ybase, stroke: "var(--muted)", "stroke-dasharray": "4 4", "stroke-width": "1", opacity: "0.7" });
     // Your average cost (single stock only), when it falls inside the range the day covers; otherwise the note below says how far away it is.
     const yc = d.cost > 0 ? Y(d.cost) : null, costShown = yc != null && yc >= T && yc <= T + h;
     if (costShown) {
       add("line", { x1: L, x2: L + w, y1: yc, y2: yc, stroke: "var(--accent)", "stroke-dasharray": "2 3", "stroke-width": "1.4" });
-      add("text", { x: L + w + 6, y: yc + (Math.abs(yc - yb) < 12 ? (yc >= yb ? 11 : -11) : 0), "font-size": "10.5", fill: "var(--accent)", "dominant-baseline": "middle" }, "成本 " + fmt(d.cost));
+      add("text", { x: L + w + 6, y: yc + (Math.abs(yc - ybase) < 12 ? (yc >= ybase ? 11 : -11) : 0), "font-size": "10.5", fill: "var(--accent)", "dominant-baseline": "middle" }, "成本 " + fmt(d.cost));
     }
     // The day's high and low (labelled when the day moved enough and they are not simply the last point).
     let iHi = 0, iLo = 0;
@@ -2240,13 +2241,13 @@ TAL|好未来|TAL Education
       for (const [i, word, above] of [[iHi, "高 ", true], [iLo, "低 ", false]]) {
         if (i === d.v.length - 1 || i === 0) continue;
         const xi = X(d.t[i]);
-        add("circle", { cx: xi, cy: Y(d.v[i]), r: "2.6", fill: "var(--surface)", stroke: d.v[i] >= d.base ? "var(--up)" : "var(--down)", "stroke-width": "1.4" });
+        add("circle", { cx: xi, cy: Y(d.v[i]), r: "2.6", fill: "var(--surface)", stroke: d.v[i] >= ref ? "var(--up)" : "var(--down)", "stroke-width": "1.4" });
         add("text", { x: xi, y: Y(d.v[i]) + (above ? -6 : 13), "font-size": "10", fill: "var(--muted)", "text-anchor": xi < L + 36 ? "start" : xi > L + w - 36 ? "end" : "middle" }, word + fmt(d.v[i]));
       }
     }
     const lab = (y, text, anchor) => add("text", { x: L + w + 6, y: y, "font-size": "10.5", fill: "var(--muted)", "dominant-baseline": anchor || "middle" }, text);
     lab(T + 4, fmt(d.base + dev));
-    lab(Y(d.base), fmt(d.base));
+    lab(ybase, fmt(d.base));
     lab(T + h - 4, fmt(d.base - dev));
     const tick = (t, anchor) => add("text", { x: X(t), y: H - 6, "font-size": "10.5", fill: "var(--muted)", "text-anchor": anchor }, bjTime(t));
     tick(d.x0, "start");
@@ -2280,7 +2281,7 @@ TAL|好未来|TAL Education
     svg.addEventListener("pointermove", at);
     svg.addEventListener("pointerleave", () => { cross.setAttribute("opacity", "0"); dot.setAttribute("opacity", "0"); rest(); });
     $("#tlNote").textContent = [d.date + " 这一场", "北京时间", "灰虚线是上一收盘" + (d.money ? "（组合）" : ""),
-      d.cost > 0 ? (costShown ? "蓝色点线是平均成本 " : "平均成本 ") + fmt(d.cost) + (costShown ? "" : "（现价" + (last >= d.cost ? "高" : "低") + " " + pct(Math.abs(last / d.cost - 1) * 100) + "，不在图内）") : "", d.skipped ? d.skipped + " 只没有分时数据或上一收盘价，未计入" : ""].filter(Boolean).join(" · ");
+      d.cost > 0 ? (costShown ? "蓝色点线是平均成本，线条高于它为绿、低于为红 " : "平均成本 ") + fmt(d.cost) + (costShown ? "" : "（现价" + (last >= d.cost ? "高" : "低") + " " + pct(Math.abs(last / d.cost - 1) * 100) + "，不在图内）") : "", d.skipped ? d.skipped + " 只没有分时数据或上一收盘价，未计入" : ""].filter(Boolean).join(" · ");
   }
 
   // ---------- demand deposits (活期存款): one account, several currencies ----------
