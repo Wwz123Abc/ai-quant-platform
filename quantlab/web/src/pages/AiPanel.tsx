@@ -81,6 +81,28 @@ export default function AiPanel({ symbol, closeDate, onLabel }: { symbol: string
           <AiReport run={run} />
         </details>
       ) : run ? <AiReport run={run} /> : null}
+      {sorted.length > 1 || (sorted.length === 1 && pending) ? (
+        <details className="report-section">
+          <summary>这只股票的历史报告（{sorted.length} 份）</summary>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>编号</th><th>收盘日</th><th>评级</th><th>来源</th><th>状态</th><th className="num">费用</th></tr></thead>
+              <tbody>
+                {sorted.map((r) => (
+                  <tr key={r.id}>
+                    <td><Link to={`/ai/runs/${r.id}`}>#{r.id}</Link></td>
+                    <td>{r.trade_date}</td>
+                    <td>{r.rating ? RATING[r.rating] ?? r.rating : "—"}</td>
+                    <td>{{ manual: "手动", schedule: "每周二任务", cli: "命令行" }[r.source] ?? r.source}</td>
+                    <td className={r.status === "failed" ? "down" : undefined} title={r.error ?? undefined}>{STATUS[r.status]}</td>
+                    <td className="num">{yuan(r.cost_cny)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      ) : null}
       <p className="hint">报告由 AI 生成，可能有事实错误，只作研究参考，不构成投资建议。每月 ¥100 预算的上限照旧。</p>
     </div>
   );
