@@ -202,10 +202,11 @@
   // close, price and prev in the stock's own currency. Returns {amount, base, basis, held, now, traded}: base is what the
   // day's percentage is a share of (the value at the previous close plus the cost of what was bought), basis the value the
   // shares held now must reach to break even for the day (the value at the previous close plus the money put in net of
-  // what was taken out: now x price - basis = amount), traded whether anything was bought or sold since. null when a split is on record (share counts would not line up) or a price is missing.
+  // what was taken out: now x price - basis = amount), traded whether anything was bought or sold since, lots each of those trades as {ts (when it was recorded, epoch seconds, 0 if unknown), shares (negative for a sale), amount (the money in, negative for a sale)}. null when a split is on record (share counts would not line up) or a price is missing.
   function dayChange(records, symbol, prevDate, price, prev) {
     if (!(price > 0) || !(prev > 0) || !prevDate) return null;
     let held = 0, moved = 0, net = 0, bought = 0, traded = false;
+    const lots = [];
     for (const r of records) {
       if (r.symbol !== symbol) continue;
       if (r.side === "split") return null;
@@ -216,9 +217,10 @@
       moved += buy ? n : -n;
       net += buy ? gross + fee : -(gross - fee);
       if (buy) bought += gross;
+      lots.push({ ts: r.createdAt ? Date.parse(r.createdAt) / 1000 || 0 : 0, shares: buy ? n : -n, amount: buy ? gross + fee : -(gross - fee) });
     }
     const now = held + moved;
-    return { amount: now * price - held * prev - net, base: held * prev + bought, basis: held * prev + net, held, now, traded };
+    return { amount: now * price - held * prev - net, base: held * prev + bought, basis: held * prev + net, held, now, traded, lots };
   }
 
   // All held stocks as one: rows are {shares, ccy, price, prev} with price and the previous close in the stock's own currency;
@@ -257,11 +259,22 @@
       base += toUSD(s.basis != null ? s.basis : s.shares * s.prev, s.ccy);
       pbase += toUSD(s.pbase != null ? s.pbase : s.shares * s.prev, s.ccy);
     });
+    // A stock may also carry lots (from dayChange): trades since the previous close. A lot counts from the minute it was recorded
+    // (a time outside the session, or none, counts it from the first minute), so shares bought at 11:00 do not move the line
+    // before 11:00. With shares(t) the shares held then, the line is shares(t) x price + the money of the lots still to come,
+    // which is the same thing measured from basis, and at the last minute it is shares x price as without lots.
+    const lastT = times[times.length - 1];
+    const book = used.map((s) => {
+      const lots = (s.lots || []).map((l) => ({ ts: l.ts > 0 && l.ts <= lastT ? l.ts : 0, shares: l.shares, amount: l.amount }));
+      return { lots, held0: s.shares - lots.reduce((a, l) => a + l.shares, 0) };
+    });
     for (const t of times) {
       let total = 0;
       used.forEach((s, i) => {
         while (at[i] < s.points.length && s.points[at[i]][0] <= t) cur[i] = s.points[at[i]++][1];
-        total += toUSD(s.shares * cur[i], s.ccy);
+        let sh = book[i].held0, ahead = 0;
+        for (const l of book[i].lots) { if (l.ts <= t) sh += l.shares; else ahead += l.amount; }
+        total += toUSD(sh * cur[i] + ahead, s.ccy);
       });
       v.push(total);
     }

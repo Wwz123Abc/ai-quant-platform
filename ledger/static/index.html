@@ -2189,8 +2189,8 @@ TAL|好未来|TAL Education
     const held = new Map(heldRows().map((r) => [r.symbol, r]));
     const stocks = have.map((s) => {
       const r = held.get(s), date = TL.series[s].date, day = dayOf(s, r.shares, r.price, date);
-      // measured from what was bought or sold since the previous close, as the figure at the top of the card is
-      return { shares: r.shares, ccy: r.ccy, prev: prevClose(s, date), basis: day ? day.basis : null, pbase: day ? day.base : null, points: TL.series[s].points };
+      // measured from what was bought or sold since the previous close, as the figure at the top of the card is; each such trade counts from the time it was recorded
+      return { shares: r.shares, ccy: r.ccy, prev: prevClose(s, date), basis: day ? day.basis : null, pbase: day ? day.base : null, lots: day ? day.lots : null, points: TL.series[s].points };
     });
     const p = LedgerCalc.intradayPortfolio(stocks, toUSD);
     if (!p.used) return null;

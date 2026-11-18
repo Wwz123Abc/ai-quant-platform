@@ -289,6 +289,28 @@ test("the held stocks as one intraday line: forward-filled per minute, the previ
   near(today.pbase, 850);
   near(today.v[0] - today.base, nv.amount);      // the chart's change is the card's change: -10, not 5 x (168 - 178) = -50
   near(C.intradayPortfolio([{ shares: 2, ccy: "USD", prev: 100, points: [[60, 101]] }], toUSD).pbase, 200);
+  // shares bought mid-session count from the minute they were recorded: before it the line only moves with the old shares
+  const recs2 = [{ date: "2026-11-10", side: "buy", symbol: "N", shares: 10, price: 100, fees: 0 }, { date: "2026-11-17", side: "buy", symbol: "N", shares: 7, price: 114, fees: 0, createdAt: "1970-01-01T00:02:30Z" }];
+  const dc2 = C.dayChange(recs2, "N", "2026-11-16", 115, 119);
+  const pts2 = [[60, 120], [120, 118], [180, 114], [240, 115]];
+  const mid = C.intradayPortfolio([{ shares: 17, ccy: "USD", prev: 119, basis: dc2.basis, pbase: dc2.base, lots: dc2.lots, points: pts2 }], toUSD);
+  near(mid.v[0] - mid.base, 10 * (120 - 119));            // before the buy: only the 10 old shares, not 7 x (120 - 114)
+  near(mid.v[1] - mid.base, 10 * (118 - 119));
+  near(mid.v[2] - mid.base, 10 * (114 - 119) + 7 * (114 - 114));   // at the buy the new shares start from their buy price
+  near(mid.v[3] - mid.base, dc2.amount);                  // and the last minute is still the card's change
+  const unknown = C.intradayPortfolio([{ shares: 17, ccy: "USD", prev: 119, basis: dc2.basis, pbase: dc2.base, lots: [{ ts: 0, shares: 7, amount: 798 }], points: pts2 }], toUSD);
+  near(unknown.v[0] - unknown.base, 10 * 1 + 7 * (120 - 114));   // no usable time: counted from the first minute, as before
+  // a stock that is new today (nothing held at the previous close) is flat until it is bought, whatever it did before
+  const nw = [{ date: "2026-11-17", side: "buy", symbol: "W", shares: 4, price: 50, fees: 0, createdAt: "1970-01-01T00:02:30Z" }];
+  const dcw = C.dayChange(nw, "W", "2026-11-16", 52, 49);
+  const cw = C.intradayPortfolio([{ shares: 4, ccy: "USD", prev: 49, basis: dcw.basis, pbase: dcw.base, lots: dcw.lots, points: [[60, 47], [120, 55], [180, 50], [240, 52]] }], toUSD);
+  near(cw.v[0] - cw.base, 0);                              // before the buy: nothing held, nothing gained
+  near(cw.v[1] - cw.base, 0);
+  near(cw.v[2] - cw.base, 0);                              // at the buy: from the buy price
+  near(cw.v[3] - cw.base, dcw.amount);                     // 4 x (52 - 50) = 8, the card's change
+  // recorded after the session ended: no usable minute, counted from the first minute (the old behaviour), and the end still agrees
+  const late = C.intradayPortfolio([{ shares: 4, ccy: "USD", prev: 49, basis: dcw.basis, pbase: dcw.base, lots: [{ ts: 9999, shares: 4, amount: 200 }], points: [[60, 47], [240, 52]] }], toUSD);
+  near(late.v[1] - late.base, dcw.amount);
 });
 
 test("SGOV's monthly interest is credited from market data, net of nothing, and never twice", () => {
