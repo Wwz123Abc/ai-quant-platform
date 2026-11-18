@@ -1,9 +1,11 @@
 import { useMutation } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
-import { Link } from "react-router-dom";
-import { type Analysis, api, type AiRun, post } from "../api/client";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { type Analysis, api } from "../api/client";
 import { ErrorBox, Field, PageHead, Signed, Stat } from "../components/ui";
 import { big, money, num, pct, pctPlain } from "../lib/format";
+import { AiOverview } from "./Ai";
+import AiPanel from "./AiPanel";
 
 type Fit = NonNullable<Analysis["portfolio"]>;
 
@@ -22,22 +24,35 @@ function AfterBuy({ p }: { p: Fit }) {
 }
 
 export default function Analyze() {
-  const [symbol, setSymbol] = useState("");
+  const [params, setParams] = useSearchParams();
+  const fromLink = (params.get("symbol") ?? "").trim().toUpperCase();
+  const [symbol, setSymbol] = useState(fromLink);
   const [amount, setAmount] = useState("");
   const run = useMutation({
-    mutationFn: () => api<Analysis>(`/api/analyze/${encodeURIComponent(symbol.trim())}${amount ? `?amount=${Number(amount)}` : ""}`),
+    mutationFn: (sym: string) => api<Analysis>(`/api/analyze/${encodeURIComponent(sym)}${amount ? `?amount=${Number(amount)}` : ""}`),
   });
-  const ai = useMutation({ mutationFn: (sym: string) => post<AiRun>("/api/ai/runs", { symbol: sym }) });
+  // a link such as ?symbol=NVDA (from the report list or a report page) runs the analysis straight away
+  const started = useRef("");
+  useEffect(() => {
+    if (fromLink && started.current !== fromLink) {
+      started.current = fromLink;
+      setSymbol(fromLink);
+      run.mutate(fromLink);
+    }
+  }, [fromLink]); // eslint-disable-line react-hooks/exhaustive-deps
   function submit(e: FormEvent) {
     e.preventDefault();
-    run.mutate();
+    const sym = symbol.trim();
+    started.current = sym.toUpperCase();
+    setParams(sym ? { symbol: sym.toUpperCase() } : {}, { replace: true });
+    run.mutate(sym);
   }
   const r = run.data;
   return (
     <>
       <PageHead title="个股分析">
-        想买一只股票时，先看它的趋势和风险、基本面、AI 评级，以及和你现有持仓的关系。结论只来自你在“我的持仓”里设定的规则（单只上限、SGOV 储备）：
-        能不能买、最多买多少。其余信息供你参考，不是买卖建议。
+        想买一只股票时，先看它的趋势和风险、基本面，以及和你现有持仓的关系，再看 AI 研报（它读的就是这页算好的数据）。结论只来自你在“我的持仓”里设定的规则（单只上限、SGOV 储备）：
+        能不能买、最多买多少。其余信息，包括 AI 评级，供你参考，不是买卖建议。
       </PageHead>
       <div className="card">
         <form className="params" onSubmit={submit}>
@@ -54,6 +69,7 @@ export default function Analyze() {
             {r.checks.map((c) => <div key={c.rule}>{c.ok ? "✓" : "✗"} {c.rule}：{c.text}</div>)}
             {!r.portfolio ? <div>到“<Link to="/rules">持仓规则</Link>”同步账本后，这里会按你的规则判断。</div> : null}
           </div>
+          <AiPanel symbol={r.symbol} closeDate={r.technical.date ?? null} />
           {r.levels ? (
             <div className="card">
               <h2>关键价位（{r.levels.date} 收盘 {num(r.levels.close)}，{r.levels.source}）</h2>
@@ -151,18 +167,15 @@ export default function Analyze() {
               <h2>参考信号（不构成建议）</h2>
               {r.notes.length ? <ul style={{ margin: 0, paddingLeft: 18 }}>{r.notes.map((n, i) => <li key={i}>[{n.kind}] {n.text}</li>)}</ul> : <p className="empty">没有特别的信号。</p>}
               {r.model ? <p className="hint">机器学习排名：第 {r.model.rank} / {r.model.of}（{r.model.signal_date}）。该模型未通过考试期检验，只作参考。</p> : null}
-              <div style={{ marginTop: 12 }}>
-                {r.ai ? <p>最近一次 AI 评级：<Link to={`/ai/runs/${r.ai.id}`}>{r.ai.rating}（{r.ai.trade_date} 收盘后）</Link></p> : <p className="hint">还没有 AI 研报。</p>}
-                <button onClick={() => ai.mutate(r.symbol)} disabled={ai.isPending || ai.isSuccess}>
-                  {ai.isSuccess ? "已提交，到“AI 研报”查看" : "生成 AI 研报（约 ¥0.9，几分钟）"}
-                </button>
-                <ErrorBox error={ai.error} />
-              </div>
             </div>
           </div>
           <p className="hint">{r.disclaimer}</p>
         </>
       ) : null}
+      <details className="report-section" style={{ marginTop: 18 }}>
+        <summary>AI 研报记录和每周任务</summary>
+        <AiOverview />
+      </details>
     </>
   );
 }

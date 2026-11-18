@@ -15,7 +15,7 @@ from ..core import data
 from ..core.data import yahoo_symbol
 from ..errors import Unavailable
 from ..holdings import levels
-from . import cn_vendor, personal
+from . import cn_vendor, personal, verified
 from . import portfolio as acct
 
 log = logging.getLogger(__name__)
@@ -170,7 +170,11 @@ def analyze(symbol, trade_date, usage, s=None):
     s = s or get_settings()
     graph = TradingAgentsGraph(tuple(s.ai_analysts), config=build_config(s), callbacks=[usage.handler()])
     try:
-        book, mine = acct.build(symbol)  # what the owner holds and the rules they follow: without it the agents only guess
+        # what the owner holds, the rules they follow and the figures the platform computed itself: without them the agents only guess
+        facts_text = verified.build(symbol, trade_date)
+        book, mine = acct.build(symbol, extra=facts_text)
+        if facts_text:
+            usage.add_tool_output(facts_text)  # so a report figure that matches it is not flagged as unsourced
     except Exception:  # a ledger that cannot be read must not stop the analysis; the report says it was written without holdings
         log.exception("could not read the holdings for the AI analysis of %s", symbol)
         book, mine = None, None
@@ -179,7 +183,7 @@ def analyze(symbol, trade_date, usage, s=None):
     reports = {key: {"title": title, "text": str(state.get(key) or "")} for key, title in REPORTS}
     rating = rating if rating in RATINGS else "REVIEW"
     personal.mark_unsourced(reports, usage.tool_outputs)
-    given = {"portfolio_context": {"title": "分析时交给 AI 的持仓信息", "text": acct.describe(book, symbol)}}
+    given = {"portfolio_context": {"title": "分析时交给 AI 的持仓信息和核对过的数据", "text": acct.describe(book, symbol)}}
     return rating, personal_first(symbol, trade_date, rating, {**given, **reports}, mine)
 
 

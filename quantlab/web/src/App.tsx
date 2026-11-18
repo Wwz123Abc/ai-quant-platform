@@ -34,7 +34,6 @@ export default function App() {
         <div className="brand">测试</div>
         <NavLink to="/rules">持仓规则</NavLink>
         <NavLink to="/analyze">个股分析</NavLink>
-        <NavLink to="/ai">AI 研报</NavLink>
         {/* 均线回测 (/backtest), 参数扫描、模拟盘、机器学习选股、自动交易 and the API docs stay reachable by address, off the menu */}
         <div className="foot">v{auth.data?.version} · 仅用于研究，不构成投资建议</div>
       </nav>

@@ -83,9 +83,9 @@ def describe(book, symbol):
     return "下面是交给 AI 的原文（它据此判断你有没有这只股票、买了多少、规则允许多少）：\n\n" + book.render(symbol)
 
 
-def build(symbol, refresh=None):
+def build(symbol, refresh=None, extra=""):
     """(book for TradingAgents, facts dict) for symbol, or (None, None) when the ledger cannot be read. refresh defaults to
-    syncing when a ledger key is configured."""
+    syncing when a ledger key is configured. extra is more text for the agents (the platform's verified figures), put after the account block."""
     from tradingagents.portfolio import Position
 
     try:
@@ -99,5 +99,5 @@ def build(symbol, refresh=None):
     book = _book_class()(
         cash=val["cash"], currency="USD",
         positions=[Position(ticker=p["symbol"], quantity=p["shares"], average_price=p["avg_cost"]) for p in val["positions"] if p["shares"] > 0],
-        account=render(f))
+        account=render(f) + ("\n\n" + extra if extra else ""))
     return book, f

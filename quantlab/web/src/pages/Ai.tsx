@@ -1,14 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link, Navigate } from "react-router-dom";
 import { type AiRun, type AiStatus, api, post } from "../api/client";
-import { ErrorBox, Field, PageHead } from "../components/ui";
+import { RATING, STATUS, yuan } from "../components/AiReport";
+import { ErrorBox } from "../components/ui";
 
-export const STATUS: Record<AiRun["status"], string> = { queued: "排队中", running: "运行中", done: "完成", failed: "失败" };
-export const RATING: Record<string, string> = {
-  Buy: "买入", Overweight: "增持", Hold: "持有", Underweight: "减持", Sell: "卖出", REVIEW: "无法判断",
-};
-export const yuan = (v: number) => `¥${v.toFixed(2)}`;
+export { RATING, STATUS, yuan } from "../components/AiReport";
 
 /** Each stock's newest report replaces its older ones: keeps a run when it is the newest of its stock, or the newest finished
  *  one while a newer run is still going or failed. Older runs stay on record (their cost counts toward the month's budget). */
@@ -23,7 +20,13 @@ export function latestPerSymbol(runs: AiRun[]): AiRun[] {
   return runs.filter((r) => keep.has(r.id));
 }
 
+/** The old AI-report page now lives inside the stock analysis (the two were merged); its address leads there. */
 export default function Ai() {
+  return <Navigate to="/analyze" replace />;
+}
+
+/** The AI side of the stock analysis page that is not about one stock: the weekly task and every report on record. */
+export function AiOverview() {
   const qc = useQueryClient();
   const status = useQuery({ queryKey: ["ai-status"], queryFn: () => api<AiStatus>("/api/ai/status"), refetchInterval: 15_000 });
   const [history, setHistory] = useState(false);
@@ -33,67 +36,29 @@ export default function Ai() {
     queryFn: () => api<AiRun[]>("/api/ai/runs?limit=100"),
     refetchInterval: busy ? 5_000 : false, // poll only while something is queued or running
   });
-  const [symbol, setSymbol] = useState("QQQM");
-  const create = useMutation({
-    mutationFn: (sym: string) => post<AiRun>("/api/ai/runs", { symbol: sym }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["ai-runs"] });
-      qc.invalidateQueries({ queryKey: ["ai-status"] });
-    },
-  });
   const daily = useMutation({
     mutationFn: () => post<{ status: string }>("/api/schedule/run", {}),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["ai-status"] }),
   });
 
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    create.mutate(symbol.trim());
-  }
-
   const st = status.data;
-  const ready = st?.available && st.configured;
 
   return (
     <>
-      <PageHead title="AI 研报">
-        用 TradingAgents 的多智能体（技术、情绪、新闻、基本面分析师 → 多空辩论 → 交易员 → 风控与投资组合经理）分析一只股票，给出 5 档评级和完整报告。
-        只分析最近一个收盘日，不回溯历史，避免模型“偷看未来”。
-      </PageHead>
       <ErrorBox error={status.error} />
-      {st && !st.available ? (
-        <div className="notice">没有安装 AI 组件。在 quant-lab 文件夹里运行 <code>pip install -e ".[ai]"</code>，然后重启服务。</div>
-      ) : null}
-      {st && st.available && !st.configured ? (
-        <div className="notice">
-          还没有配置大模型密钥。在 quant-lab 文件夹的 <code>.env</code> 文件里加一行 <code>DEEPSEEK_API_KEY=你的密钥</code>，然后重启服务。
-        </div>
-      ) : null}
-
-      <div className="grid-2">
-        <div className="card">
-          <h2>新建分析</h2>
-          <form className="params" onSubmit={submit}>
-            <Field label="代码"><input value={symbol} onChange={(e) => setSymbol(e.target.value)} required maxLength={10} /></Field>
-            <button className="primary" type="submit" disabled={!ready || create.isPending}>{create.isPending ? "提交中…" : "开始分析"}</button>
-          </form>
-          <p className="hint">一次分析通常需要几分钟，会产生模型费用。同一只股票、同一个收盘日只分析一次。</p>
-          <ErrorBox error={create.error} />
-        </div>
         <div className="card">
           <h2>每周任务</h2>
           {st ? (
             <p>
               {st.schedule.enabled ? `每周二北京时间 ${st.schedule.time} 后自动运行一次` : "自动运行已关闭"}
               {st.schedule.last_run ? `，上次 ${st.schedule.last_run}` : "，还没有运行过"}。
-              先给你持仓里的每只美股重新出一份 AI 研报（新的替换旧的，旧的在“显示历史”里），再给模拟账户记录决定，最后检查你的持仓。
+              先给你持仓里的每只个股（不含 ETF）重新出一份 AI 研报（新的替换旧的，旧的在“显示历史”里），再给模拟账户记录决定，最后检查你的持仓。
             </p>
           ) : null}
           <button onClick={() => daily.mutate()} disabled={daily.isPending || st?.schedule.running}>
             {st?.schedule.running ? "运行中…" : "立即运行一次"}
           </button>
           <ErrorBox error={daily.error} />
-        </div>
       </div>
 
       <div className="card">
@@ -112,7 +77,7 @@ export default function Ai() {
                 {(history ? runs.data : latestPerSymbol(runs.data)).map((r) => (
                   <tr key={r.id}>
                     <td><Link to={`/ai/runs/${r.id}`}>#{r.id}</Link></td>
-                    <td>{r.symbol}</td>
+                    <td><Link to={`/analyze?symbol=${encodeURIComponent(r.symbol)}`}>{r.symbol}</Link></td>
                     <td>{r.trade_date}</td>
                     <td className="hint hide-sm">{{ manual: "手动", schedule: "每周任务", cli: "命令行" }[r.source] ?? r.source}</td>
                     <td className={r.status === "failed" ? "down" : undefined} title={r.error ?? undefined}>{STATUS[r.status]}</td>

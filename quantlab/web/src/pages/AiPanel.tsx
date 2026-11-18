@@ -1,0 +1,69 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { type AiRun, type AiStatus, api, post } from "../api/client";
+import { AiReport, RATING, STATUS, yuan } from "../components/AiReport";
+import { ErrorBox, Stat } from "../components/ui";
+
+/** The AI report of one stock inside the stock analysis: the newest finished report with its summary, a button to make a new one
+ *  (at most one per stock per close, and only when you press it), and what an unfinished run is doing. `closeDate` is the date of
+ *  the latest close the analysis above was computed on. */
+export default function AiPanel({ symbol, closeDate }: { symbol: string; closeDate: string | null }) {
+  const qc = useQueryClient();
+  const status = useQuery({ queryKey: ["ai-status"], queryFn: () => api<AiStatus>("/api/ai/status") });
+  const runs = useQuery({
+    queryKey: ["ai-runs", symbol],
+    queryFn: () => api<AiRun[]>(`/api/ai/runs?symbol=${encodeURIComponent(symbol)}&limit=20`),
+    refetchInterval: (q) => (q.state.data?.some((r) => r.status === "queued" || r.status === "running") ? 5_000 : false),
+  });
+  const create = useMutation({
+    mutationFn: () => post<AiRun>("/api/ai/runs", { symbol }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["ai-runs", symbol] });
+      qc.invalidateQueries({ queryKey: ["ai-status"] });
+    },
+  });
+  const sorted = [...(runs.data ?? [])].sort((a, b) => b.id - a.id);
+  const pending = sorted.find((r) => r.status === "queued" || r.status === "running");
+  const failed = !pending && sorted[0]?.status === "failed" ? sorted[0] : undefined;
+  const done = sorted.find((r) => r.status === "done");
+  // the report itself (its sections) is only in the single-run endpoint
+  const detail = useQuery({
+    queryKey: ["ai-run", done?.id],
+    queryFn: () => api<AiRun>(`/api/ai/runs/${done?.id}`),
+    enabled: done != null,
+  });
+  const st = status.data;
+  const ready = !!st?.available && !!st.configured;
+  const upToDate = done != null && closeDate != null && done.trade_date >= closeDate;
+  const blocked = !ready || create.isPending || !!pending || upToDate;
+  const run = detail.data;
+
+  return (
+    <div className="card">
+      <h2>AI 研报</h2>
+      <p className="hint">
+        多个 AI 角色（技术、情绪、新闻、基本面分析师 → 多空辩论 → 交易员 → 风控）读完上面这些数据后写的分析和 5 档评级。上面带“核对过的数据”的数字是平台算的，AI
+        被要求直接引用；它自己补充的数字可能有误，报告末尾会标出找不到来源的。评级只作参考，不改变上面按你的规则得出的结论。
+      </p>
+      {st && !st.available ? <div className="notice">没有安装 AI 组件。</div> : null}
+      {st && st.available && !st.configured ? <div className="notice">还没有配置大模型密钥（DEEPSEEK_API_KEY）。</div> : null}
+      {done ? (
+        <div className="stats">
+          <Stat k="最近一次评级" v={done.rating ? RATING[done.rating] ?? done.rating : "—"} s={`${done.trade_date} 收盘后 · ${yuan(done.cost_cny)}`} />
+          <Stat k="来源" v={{ manual: "手动", schedule: "每周任务", cli: "命令行" }[done.source] ?? done.source}
+            s={<Link to={`/ai/runs/${done.id}`}>打开完整报告 #{done.id}</Link>} />
+        </div>
+      ) : runs.isSuccess && !pending ? <p className="empty">这只股票还没有 AI 研报。</p> : null}
+      {pending ? <div className="notice" role="status">#{pending.id} {STATUS[pending.status]}，通常几分钟，完成后这里自动显示。</div> : null}
+      {failed ? <div className="error">上一次分析失败：{failed.error ?? "没有说明原因"}（失败的不收费）</div> : null}
+      <div style={{ margin: "10px 0" }}>
+        <button onClick={() => create.mutate()} disabled={blocked}>
+          {pending ? "分析中…" : upToDate ? `已是最新（${done?.trade_date} 收盘，同一天只分析一次）` : done ? "按最新收盘更新 AI 研报（约 ¥0.9，几分钟）" : "生成 AI 研报（约 ¥0.9，几分钟）"}
+        </button>
+        <ErrorBox error={create.error ?? runs.error ?? detail.error} />
+      </div>
+      {run ? <AiReport run={run} /> : null}
+      <p className="hint">报告由 AI 生成，可能有事实错误，只作研究参考，不构成投资建议。每月 ¥100 预算的上限照旧。</p>
+    </div>
+  );
+}
