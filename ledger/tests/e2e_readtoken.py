@@ -67,7 +67,7 @@ try:
     st, h, _ = call("GET", "/api/holdings", auth=tok)
     check(st == 200 and h["account"] == "tester" and h["trades"][0]["symbol"] == "MCD" and h["cash"][0]["amount"] == 2265,
           "the key reads trades and cash")
-    check(set(h) == {"account", "generated", "trades", "fixed", "cash"}, "and nothing else (no settings, notes or plans)")
+    check(set(h) == {"account", "generated", "trades", "cash"}, "and nothing else (no settings, notes or plans)")
     call("POST", "/api/c/trades", {"date": "2026-10-16", "side": "dividend", "symbol": "MCD", "amount": 3.54, "tax": 0.35}, sid)
     call("POST", "/api/c/trades", {"date": "2026-10-20", "side": "split", "symbol": "MCD", "from": 1, "to": 2}, sid)
     call("POST", "/api/c/trades", {"date": "2026-10-20", "side": "buy", "symbol": "MCD", "shares": 1, "price": 125}, sid)

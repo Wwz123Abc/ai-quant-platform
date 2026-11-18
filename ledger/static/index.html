@@ -11,7 +11,7 @@
 <body>
 <title>投资</title>
 <style>
-/* Layout: a passbook ledger in one 920px column: asset mix, profit trend, holdings, Treasuries and deposits, entry form, trade log */
+/* Layout: a passbook ledger in one 920px column: asset mix, profit trend, holdings, entry form, trade log */
 :root {
   --bg: #EDF0F3;
   --surface: #FFFFFF;
@@ -25,8 +25,6 @@
   --down: #B52F25;
   --warn: #9A6400;
   --c-stk: #2B5784;
-  --c-bond: #7A5CA8;
-  --c-dep: #A8742A;
   --c-cash: #2F8F83; --c-dem: #7A8794; --c-opt: #C9693E;
   --f-display: "SansCN", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --f-body: "SansCN", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
@@ -37,7 +35,7 @@
     --bg: #11161C; --surface: #19212A; --ink: #E5EAF0; --muted: #95A2AF; --line: #2B3540;
     --accent: #82ABDA; --accent-soft: #1E2D3F; --on-accent: #0E1620;
     --up: #4DC28A; --down: #F0695D; --warn: #E0A84A;
-    --c-stk: #82ABDA; --c-bond: #B59BE0; --c-dep: #E0B062; --c-cash: #6CC3B5; --c-dem: #A3AFBD; --c-opt: #E59A70;
+    --c-stk: #82ABDA; --c-cash: #6CC3B5; --c-dem: #A3AFBD; --c-opt: #E59A70;
     color-scheme: dark;
   }
 }
@@ -45,7 +43,7 @@
   --bg: #11161C; --surface: #19212A; --ink: #E5EAF0; --muted: #95A2AF; --line: #2B3540;
   --accent: #82ABDA; --accent-soft: #1E2D3F; --on-accent: #0E1620;
   --up: #4DC28A; --down: #F0695D; --warn: #E0A84A;
-  --c-stk: #82ABDA; --c-bond: #B59BE0; --c-dep: #E0B062; --c-cash: #6CC3B5; --c-dem: #A3AFBD; --c-opt: #E59A70;
+  --c-stk: #82ABDA; --c-cash: #6CC3B5; --c-dem: #A3AFBD; --c-opt: #E59A70;
   color-scheme: dark;
 }
 
@@ -160,7 +158,6 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; }
 #log tr.mon button::before { content: "▾"; display: inline-block; width: 1.2em; color: var(--muted); transition: transform .15s; }
 #log tr.mon.shut button::before { transform: rotate(-90deg); }
 #log .meta { display: none; }
-#fixed { min-width: 940px; }
 .mixbox { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 18px 24px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
 .donut { position: relative; width: 100%; max-width: 340px; margin-inline: auto; }
 .donut .lbl { font-size: 11px; fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
@@ -183,8 +180,6 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; }
 /* The six-column table needs the page's full width beside the donut; narrower, it goes under the donut */
 .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; vertical-align: 0; }
 .sw.stk { background: var(--c-stk); }
-.sw.bond { background: var(--c-bond); }
-.sw.dep { background: var(--c-dep); }
 .sw.cash { background: var(--c-cash); }
 .sw.dem { background: var(--c-dem); }
 .sw.opt { background: var(--c-opt); }
@@ -195,8 +190,6 @@ td.fname .nm { display: block; font-weight: 400; font-size: 12px; color: var(--m
 #fixForm fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 #fixForm fieldset[hidden], form[hidden] { display: none; }
 .seg input:checked + label:not(.b):not(.s) { background: var(--accent-soft); color: var(--accent); }
-#fixMsg[data-kind="ok"] { color: var(--accent); }
-#fixMsg[data-kind="err"] { color: var(--warn); }
 #cashMsg[data-kind="ok"], #inMsg[data-kind="ok"] { color: var(--accent); }
 #cashMsg[data-kind="err"], #inMsg[data-kind="err"] { color: var(--warn); }
 th { font-weight: 500; font-size: 12px; letter-spacing: .04em; color: var(--muted); text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -381,32 +374,9 @@ footer p { margin: 0 0 6px; }
   #holdings td:nth-child(3)::before { content: "平均成本"; }
   #holdings td:nth-child(4)::before { content: "现价"; }
   #holdings td:nth-child(5)::before { content: "当日涨跌"; }
-  /* Treasuries and deposits as cards */
-  #fixed { min-width: 0; }
-  #fixed thead { display: none; }
-  #fixed tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "name name" "amt rate" "inc total" "val mark" "term acts"; gap: 10px 12px; padding: 12px; border-bottom: 1px solid var(--line); }
-  #fixed tbody tr:last-child { border-bottom: 0; }
-  #fixed tbody td { border: 0; padding: 0; white-space: normal; text-align: left; min-width: 0; }
-  #fixed td:nth-child(1) { grid-area: name; }
-  #fixed td:nth-child(2) { grid-area: amt; }
-  #fixed td:nth-child(3) { grid-area: term; }
-  #fixed td:nth-child(4) { grid-area: rate; }
-  #fixed td:nth-child(5) { grid-area: inc; }
-  #fixed td:nth-child(6) { grid-area: val; }
-  #fixed td:nth-child(7) { grid-area: mark; }
-  #fixed td:nth-child(8) { grid-area: total; }
-  #fixed td:nth-child(9) { grid-area: acts; align-self: end; }
-  #fixed td:nth-child(7):not(:has(input)) { display: none; }
-  #fixed td:nth-child(2)::before { content: "本金或面值"; }
-  #fixed td:nth-child(3)::before { content: "期限"; }
-  #fixed td:nth-child(4)::before { content: "利率"; }
-  #fixed td:nth-child(5)::before { content: "已计收益"; }
-  #fixed td:nth-child(6)::before { content: "当前价值"; }
-  #fixed td:nth-child(7)::before { content: "参考卖出价（%）"; }
-  #fixed td:nth-child(8)::before { content: "到期总收益"; }
-  #holdings td::before, #fixed td::before { display: block; margin-bottom: 2px; font-family: var(--f-body); font-size: 12px; font-weight: 400; color: var(--muted); }
-  #holdings td.empty, #fixed td.empty, #log td.empty { grid-column: 1 / -1; text-align: center; padding: 20px 4px; }
-  #holdings td.empty::before, #fixed td.empty::before { content: none; }
+  #holdings td::before { display: block; margin-bottom: 2px; font-family: var(--f-body); font-size: 12px; font-weight: 400; color: var(--muted); }
+  #holdings td.empty, #log td.empty { grid-column: 1 / -1; text-align: center; padding: 20px 4px; }
+  #holdings td.empty::before { content: none; }
   /* iPhone zooms the page when an input under 16px gets focus */
   input, select, .logsym select { font-size: 16px; }
   .mini { padding: 6px 12px; font-size: 13px; }
@@ -537,7 +507,7 @@ body::before {
 
   <section aria-labelledby="mix-h">
     <div class="head-row">
-      <div class="title"><h2 id="mix-h">资产占比</h2><details class="help"><summary aria-label="资产占比怎么算">?</summary><div class="help-body"><p>按总资产计算：每只股票、每笔国债和定期存款各占总资产的多少。股票按股票表格里的现价，国债按买入成本、定存按本金（利息到账那天才加，平时不累计），港股按当前汇率折成美元。</p><p>已到期的国债和定存不再计入，到期收回的本金和利息进汇丰活期。银行活期余额（人民币、港元、美元）记在“活期存款”里，按现在的汇率折成美元计入；要留现金赚利息，也可以买 SGOV 这类短期国债 ETF，当作股票记。</p><p>同一类用同一种颜色：蓝色是股票，紫色是国债，棕色是定期存款。表格最后一行是各类合计。</p><p>现资产 = 现在所有持仓值多少钱。原始资产 = 你实际投进去、还没拿回来的钱：买股票花的钱（含费用）减去卖出拿回的钱和收到的分红利息，加上国债买入花的钱、定存本金；已到期的国债和定存不再计入。两者之差就是总盈亏，和收益走势的累计收益一致。</p><p>总盈亏 = 现资产 − 原始资产，就是你现在的钱比实际投进去的钱多或少多少（里面已经包含浮动盈亏、已实现盈亏、分红利息和国债定存利息）。旁边的百分比 = 总盈亏 ÷ 在投的钱（股票成本 + 国债买入成本 + 定存本金，不含活期存款），和“收益走势”里的收益率是同一个数。</p><p>SGOV 当现金用，叫“类现金”：在这里单独成一类（青绿色），在下面的持仓表里也标“类现金”，不算在“股票”的只数和占比里。活期存款是灰色。</p><p>某只股票赚了钱卖掉、又把钱拿去买新股票时：卖出赚的部分记在“已实现”里，留在总盈亏中；拿去再买的钱，在原始资产里按“买入花的钱减去卖出拿回的钱”冲抵，不会算成新投入，也不会让盈亏重复或丢失。</p></div></details></div>
+      <div class="title"><h2 id="mix-h">资产占比</h2><details class="help"><summary aria-label="资产占比怎么算">?</summary><div class="help-body"><p>按总资产计算：每只股票（包括 SGOV）各占总资产的多少。股票按股票表格里的现价，港股按当前汇率折成美元。</p><p>银行活期余额（人民币、港元、美元）记在“活期存款”里，只用来核对账，不计入总资产、占比和盈亏。</p><p>同一类用同一种颜色：蓝色是股票。表格最后一行是各类合计。</p><p>现资产 = 现在所有持仓值多少钱。原始资产 = 你实际投进去、还没拿回来的钱：买股票花的钱（含费用）减去卖出拿回的钱和收到的分红利息。两者之差就是总盈亏，和收益走势的累计收益一致。</p><p>总盈亏 = 现资产 − 原始资产，就是你现在的钱比实际投进去的钱多或少多少（里面已经包含浮动盈亏、已实现盈亏、分红利息）。旁边的百分比 = 总盈亏 ÷ 在投的钱（股票成本），和“收益走势”里的收益率是同一个数。</p><p>SGOV 和别的股票一样：按现价算市值和涨跌，计入股票的只数和占比。</p><p>某只股票赚了钱卖掉、又把钱拿去买新股票时：卖出赚的部分记在“已实现”里，留在总盈亏中；拿去再买的钱，在原始资产里按“买入花的钱减去卖出拿回的钱”冲抵，不会算成新投入，也不会让盈亏重复或丢失。</p></div></details></div>
       <p class="hint" id="mixSum"></p>
     </div>
     <dl class="pnl-stats" id="assetStats" hidden></dl>
@@ -556,7 +526,7 @@ body::before {
 
   <section aria-labelledby="stk-h">
     <div class="head-row">
-      <div class="title"><h2 id="stk-h">股票</h2><details class="help"><summary aria-label="股票占比和盈亏怎么算">?</summary><div class="help-body"><p>每只股票的持有股数、成本、现价和盈亏（“占股票”是它占全部股票现值的多少）。港股按当前汇率折成美元。每只股票占总资产的比例看上面的“资产占比”圆盘，鼠标移上去可以看到。</p><p>浮动盈亏是相对剩余股数的平均成本；这只股票以前卖出赚的钱显示为“已实现”，收到的分红显示为“分红利息”，三者相加才是这只股票的总盈亏（都已扣费用）。下面的柱状图只画现在还持有的股票的“浮动 + 已实现”，不含分红，也不含已清仓的股票。整个账户的总盈亏看上面“资产占比”里的“总盈亏”。SGOV 和国债一样按买入成本计入，不算价格涨跌；每月分红按新浪的分红数据，在到账日自动计入收益和汇丰活期，不用手动记。</p><p>已经全部卖出的股票没有现值，不在表格和柱状图里，但它们的已实现盈亏算进上面的总盈亏。</p><p>点页面顶部的“刷新数据”更新现价和汇率。交易时段取盘中价（可能有几分钟延迟，标“盘中”），其他时间取最近一个交易日的收盘价。</p></div></details></div>
+      <div class="title"><h2 id="stk-h">股票</h2><details class="help"><summary aria-label="股票占比和盈亏怎么算">?</summary><div class="help-body"><p>每只股票的持有股数、成本、现价和盈亏（“占股票”是它占全部股票现值的多少）。港股按当前汇率折成美元。每只股票占总资产的比例看上面的“资产占比”圆盘，鼠标移上去可以看到。</p><p>浮动盈亏是相对剩余股数的平均成本；这只股票以前卖出赚的钱显示为“已实现”，收到的分红显示为“分红利息”，三者相加才是这只股票的总盈亏（都已扣费用）。下面的柱状图只画现在还持有的股票的“浮动 + 已实现”，不含分红，也不含已清仓的股票。整个账户的总盈亏看上面“资产占比”里的“总盈亏”。SGOV 和别的股票一样按现价算盈亏；它每月的分红按新浪的分红数据，在到账日自动计入收益和汇丰活期，不用手动记。</p><p>已经全部卖出的股票没有现值，不在表格和柱状图里，但它们的已实现盈亏算进上面的总盈亏。</p><p>点页面顶部的“刷新数据”更新现价和汇率。交易时段取盘中价（可能有几分钟延迟，标“盘中”），其他时间取最近一个交易日的收盘价。</p></div></details></div>
       <p class="hint" id="stkSum"></p>
     </div>
     <div class="hold-scroll">
@@ -573,7 +543,7 @@ body::before {
 
   <section aria-labelledby="pnl-h">
     <div class="head-row">
-      <div class="title"><h2 id="pnl-h">收益走势</h2><details class="help"><summary aria-label="收益走势说明">?</summary><div class="help-body"><p>累计收益 = 股票浮动盈亏 + 已实现盈亏 + 分红（扣税后）+ 国债票息和定存利息（到账、到期那天才计入），从第一笔买入或存款起按每天收盘价计算，单位美元（港股按当前汇率折算）。最后的“最新”点用今天的日期和股票表格里的现价，和总览对得上。</p><p>收益构成：股价涨跌（浮动盈亏加已实现盈亏，已扣费用）+ 分红（扣税后）+ 国债和定存利息，三者相加等于累计收益。</p><p>收益率 = 累计收益 ÷ 当天的投入成本（股票成本 + 国债买入成本 + 定存本金），加仓那天成本变大，收益率会跳低。</p><p>下方柱子是每天的盈亏变动，B / S 是买入和卖出。鼠标移动或点按查看当天明细，选中图表后可用方向键逐日查看。</p></div></details></div>
+      <div class="title"><h2 id="pnl-h">收益走势</h2><details class="help"><summary aria-label="收益走势说明">?</summary><div class="help-body"><p>累计收益 = 股票浮动盈亏 + 已实现盈亏 + 分红（扣税后），从第一笔买入起按每天收盘价计算，单位美元（港股按当前汇率折算）。最后的“最新”点用今天的日期和股票表格里的现价，和总览对得上。</p><p>收益构成：股价涨跌（浮动盈亏加已实现盈亏，已扣费用）+ 分红（扣税后），两者相加等于累计收益。</p><p>收益率 = 累计收益 ÷ 当天的投入成本（股票成本），加仓那天成本变大，收益率会跳低。</p><p>下方柱子是每天的盈亏变动，B / S 是买入和卖出。鼠标移动或点按查看当天明细，选中图表后可用方向键逐日查看。</p></div></details></div>
       <p class="hint">累计收益 <span class="pnl-total" id="pnlTotal">—</span><span class="pnl-sub" id="pnlSub"></span></p>
       <p class="hint" id="pnlParts"></p>
     </div>
@@ -607,26 +577,13 @@ body::before {
 
   <section aria-labelledby="cash-h">
     <div class="head-row">
-      <div class="title"><h2 id="cash-h">活期存款</h2><details class="help"><summary aria-label="活期存款怎么算">?</summary><div class="help-body"><p>银行账户里的活期余额。一个账户可以同时有人民币、港元、美元（比如汇丰 One），各填各的余额，合计按现在的汇率折成美元。</p><p>计入资产占比、现资产，也同时计入原始资产，所以不影响盈亏和收益率。余额变了，直接在表里改数字。</p></div></details></div>
+      <div class="title"><h2 id="cash-h">活期存款</h2><details class="help"><summary aria-label="活期存款怎么算">?</summary><div class="help-body"><p>银行账户里的活期余额。一个账户可以同时有人民币、港元、美元（比如汇丰 One），各填各的余额，合计按现在的汇率折成美元。</p><p>这张表只用来核对账（和银行 App 对数），不计入总资产、资产占比和盈亏。余额变了，直接在表里改数字。</p></div></details></div>
       <p class="hint" id="cashSum"></p>
     </div>
     <div class="table-wrap">
       <table id="cash">
         <thead><tr><th>账户</th><th class="num">人民币</th><th class="num">港元</th><th class="num">美元</th><th class="num">折合美元</th><th>更新于</th><th></th></tr></thead>
         <tbody><tr><td colspan="7" class="empty">正在读取…</td></tr></tbody>
-      </table>
-    </div>
-  </section>
-
-  <section aria-labelledby="fix-h">
-    <div class="head-row">
-      <div class="title"><h2 id="fix-h">国债和定期存款</h2><details class="help"><summary aria-label="国债和定存怎么算">?</summary><div class="help-body"><p>定期存款：按本金计入，利息不按天累计，到期那天一次性加上；到期后本金和利息回到汇丰活期，利息留在总收益里。</p><p>国债：按买入成本（净价加买入时付的应计利息）计入，不按天累计票息，也不把差额逐步摊到到期。每年 6/30、12/31（按这只债的付息日）收到票息那天计入收益并进汇丰活期；到期那天收回面值，面值和成本的差额一并计入收益。</p><p>单只国债没有公开的实时价格。想按市价算，可以在“参考卖出价”里填券商或银行 App 上这只债券的卖出参考价（%），从填的那天起按这个价算；清空就恢复按买入成本算。</p><p>买入收益率按成交净价、票息和到期日算出，是持有到期、票息不再投资时的年化收益率。</p></div></details></div>
-      <p class="hint" id="fixSum"></p>
-    </div>
-    <div class="table-wrap">
-      <table id="fixed">
-        <thead><tr><th>名称</th><th class="num">本金或面值</th><th>期限</th><th class="num">利率</th><th class="num">已计收益</th><th class="num">当前价值</th><th class="num">参考卖出价</th><th class="num">到期总收益</th><th></th></tr></thead>
-        <tbody><tr><td colspan="9" class="empty">正在读取…</td></tr></tbody>
       </table>
     </div>
   </section>
@@ -696,8 +653,6 @@ body::before {
       <button class="linkbtn" type="button" id="impOpen2">从截图、表格或文件批量导入交易 →</button>
       <div class="seg" role="radiogroup" aria-label="记录类型">
         <input type="radio" name="ekind" id="ek-stk" value="stk" checked><label for="ek-stk">股票</label>
-        <input type="radio" name="ekind" id="ek-bond" value="bond"><label for="ek-bond">国债</label>
-        <input type="radio" name="ekind" id="ek-dep" value="deposit"><label for="ek-dep">定期存款</label>
         <input type="radio" name="ekind" id="ek-cash" value="cash"><label for="ek-cash">活期存款</label>
         <input type="radio" name="ekind" id="ek-opt" value="opt"><label for="ek-opt">期权</label>
         <input type="radio" name="ekind" id="ek-in" value="inflow"><label for="ek-in">出入金</label>
@@ -751,36 +706,6 @@ body::before {
       <div class="form-foot">
         <button class="btn" type="submit" id="saveBtn">保存这笔</button>
         <p id="formMsg">美股佣金为 0 时费用填 0；港股买卖都有印花税等代收费，按成交单填。</p>
-      </div>
-    </form>
-    <form id="fixForm" novalidate hidden>
-      <div class="fields">
-        <div class="field wide">
-          <label for="x-name">名称</label>
-          <input id="x-name" type="text" maxlength="60" placeholder="例如：美元定期 12 个月">
-        </div>
-      </div>
-      <fieldset id="fs-dep" class="fields">
-        <div class="field"><label for="d-ccy">币种</label><select id="d-ccy"><option value="USD">美元</option><option value="HKD">港元</option></select></div>
-        <div class="field"><label for="d-amt">本金</label><input id="d-amt" type="number" inputmode="decimal" step="any" min="0"></div>
-        <div class="field"><label for="d-rate">年利率（%）</label><input id="d-rate" type="number" inputmode="decimal" step="any" min="0"></div>
-        <div class="field"><label for="d-start">存款日期</label><input id="d-start" type="date"></div>
-        <div class="field"><label for="d-end">到期日</label><input id="d-end" type="date"></div>
-        <div class="field"><label for="d-int">到期利息（可不填）</label><input id="d-int" type="number" inputmode="decimal" step="any" min="0" placeholder="不填就估算"><span class="sub">存款详情里的“利息”。不填时美元按 360 天、港元按 365 天估算。</span></div>
-      </fieldset>
-      <fieldset id="fs-bond" class="fields" hidden>
-        <div class="field"><label for="b-isin">产品编号（可不填）</label><input id="b-isin" type="text" maxlength="12" placeholder="US91282C…" autocapitalize="characters" spellcheck="false"></div>
-        <div class="field"><label for="b-face">面值（美元）</label><input id="b-face" type="number" inputmode="decimal" step="any" min="0"></div>
-        <div class="field"><label for="b-price">成交价格（%）</label><input id="b-price" type="number" inputmode="decimal" step="any" min="0" placeholder="例如 99.8829"></div>
-        <div class="field"><label for="b-cpn">票面利率（%）</label><input id="b-cpn" type="number" inputmode="decimal" step="any" min="0"></div>
-        <div class="field"><label for="b-trade">成交日期</label><input id="b-trade" type="date"><span class="sub">结算日按成交后一天算。</span></div>
-        <div class="field"><label for="b-end">到期日</label><input id="b-end" type="date"></div>
-        <div class="field"><label for="b-acc">买入时付的应计利息（可不填）</label><input id="b-acc" type="number" inputmode="decimal" step="any" min="0" placeholder="不填就按日期算"><span class="sub">交易详情里的“参考最高累计利息”。</span></div>
-      </fieldset>
-      <div class="fields"><div class="field wide"><label for="x-note">备注（可不填）</label><input id="x-note" type="text" maxlength="120" placeholder="例如：成交单编号、存款编号"></div></div>
-      <div class="form-foot">
-        <button class="btn" type="submit" id="fixSave">保存</button>
-        <p id="fixMsg" class="hint"></p>
       </div>
     </form>
     <form id="cashForm" novalidate hidden>
@@ -869,7 +794,7 @@ body::before {
       <div class="imp-row"><button class="btn" type="button" id="impPasteGo">读取</button></div>
     </div>
     <div class="imp-pane" data-pane="file" hidden>
-      <p class="hint">选择在“账号”页导出的 JSON 文件（含交易、国债和定期存款），或者一个 CSV 文件。</p>
+      <p class="hint">选择在“账号”页导出的 JSON 文件（含交易），或者一个 CSV 文件。</p>
       <div class="imp-row"><input type="file" id="impFile" accept=".json,.csv,.txt,application/json,text/csv"></div>
     </div>
     <p class="hint" id="impMsg" role="status"></p>
@@ -880,7 +805,6 @@ body::before {
           <tbody></tbody>
         </table>
       </div>
-      <label class="hint" id="impFixed" hidden></label>
       <div class="form-foot"><button class="btn" type="button" id="impSave">导入勾选的记录</button><p class="hint" id="impSaveMsg" role="status"></p></div>
     </div>
   </dialog>
@@ -1180,7 +1104,7 @@ TAL|好未来|TAL Education
   const EN = Object.fromEntries(LIST.map((x) => [x.c, x.en]));
   const DEFAULT_PICKS = ["QQQM", "VOO", "AAPL", "NVDA", "TSLA", "0700", "9988", "NIO"];
 
-  const state = { checks: {}, actions: {}, dismissed: new Set(), history: {}, histReady: false, trades: [], fixed: [], cash: [], inflow: [], options: [], pendingOpt: null, closingOpt: null, pendingFix: null, pendingCash: null, pendingIn: null, fx: 7.8, cny: 0, prices: {}, quotes: {}, updatedAt: "", source: "", ready: false, canWrite: null, pendingDelete: null };
+  const state = { checks: {}, actions: {}, dismissed: new Set(), history: {}, histReady: false, trades: [], cash: [], inflow: [], options: [], pendingOpt: null, closingOpt: null, pendingCash: null, pendingIn: null, fx: 7.8, cny: 0, prices: {}, quotes: {}, updatedAt: "", source: "", ready: false, canWrite: null, pendingDelete: null };
   let db = null;
   const $ = (s) => document.querySelector(s);
 
@@ -1200,7 +1124,6 @@ TAL|好未来|TAL Education
 
   // ---------- dates (all YYYY-MM-DD, Hong Kong calendar) ----------
   const { dayDiff, addMonths, parseD, fmtD } = LedgerCalc;
-  const addDays = (s, n) => { const dt = parseD(s); dt.setUTCDate(dt.getUTCDate() + n); return fmtD(dt); };
   const weekOf = (s) => { const dt = parseD(s); dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7)); return fmtD(dt); };
   const bjNowHM = () => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());   // Beijing time, HH:MM
   const md = (s) => { const [, m, d] = s.split("-"); return Number(m) + "/" + Number(d); };
@@ -1248,8 +1171,7 @@ TAL|好未来|TAL Education
   // The interest of the stocks that stand in for cash is credited by itself (see LedgerCalc.autoDividends); it is shown in the log but
   // is not a record you can edit or delete.
   const AUTO_INTEREST = ["SGOV"];
-  // SGOV stands in for cash: "类现金" everywhere (asset mix, holdings table), never counted among the stocks.
-  const isCashLike = (sym) => AUTO_INTEREST.includes(sym);
+  // SGOV is an ordinary stock (price change, share of the stocks); only its monthly dividends are filled in automatically.
   const autoMemo = { trades: null, actions: null, day: "", out: [] };
   function allRecords() {
     const day = todayUS();
@@ -1281,37 +1203,13 @@ TAL|好未来|TAL Education
       held = true; cost += toUSD(s.cost, s.ccy);
       const px = Number(state.prices[s.symbol]) || 0;
       if (px > 0) {
-        // SGOV is carried at cost like a Treasury: its price drifts between payouts, so only its dividends (on the pay day) and a sale's gain count
-        if (isCashLike(s.symbol)) { s.mv = s.cost; s.unreal = 0; } else { s.mv = px * s.shares; s.unreal = s.mv - s.cost; }
+        s.mv = px * s.shares; s.unreal = s.mv - s.cost;
         mv += toUSD(s.mv, s.ccy); unreal += toUSD(s.unreal, s.ccy);
       } else priced = false;
     }
     return { syms: [...syms.values()], fees: feesUSD, realized: realizedUSD, dividends: divUSD, tax: taxUSD, mv, cost, unreal, priced, held, warnings };
   }
 
-  // ---------- Treasuries and time deposits (the valuation rules are in calc.js) ----------
-  const { coupons, bondAt, fixedStart } = LedgerCalc;
-  function bondYield(b) {
-    const face = b.face, f = b.freq || 2, cpn = (face * b.coupon) / 100 / f, cs = coupons(b), dirty = (face * b.price) / 100 + (b.accruedPaid || 0);
-    const frac = dayDiff(b.settle, cs[1]) / dayDiff(cs[0], cs[1]);
-    const pv = (y) => cs.slice(1).reduce((s, c, i) => s + (cpn + (i === cs.length - 2 ? face : 0)) / Math.pow(1 + y / f, frac + i), 0);
-    let lo = -0.5, hi = 1;
-    for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (pv(m) > dirty) lo = m; else hi = m; }
-    return (lo + hi) / 2;
-  }
-  function fixedAt(f, d) {
-    const r = LedgerCalc.fixedOn(f, d);
-    if (!r) return null;
-    const c = f.currency || "USD";
-    return { value: toUSD(r.value, c), cost: toUSD(r.cost, c), income: toUSD(r.income, c), raw: r };
-  }
-  const fixedTotal = (f) => (f.kind === "bond" ? bondAt(f, f.maturity, null).income : f.interest);
-  function fixedNow() {
-    const d = todayUS();
-    let value = 0, cost = 0, income = 0;
-    for (const f of state.fixed) { const r = fixedAt(f, d); if (r) { value += r.value; cost += r.cost; income += r.income; } }
-    return { value, cost, income };
-  }
 
 
   // ---------- options (bought calls): one record per position, USD, 100 shares a contract ----------
@@ -1331,19 +1229,17 @@ TAL|好未来|TAL Education
   // ---------- rendering ----------
   function symCell(sym, pre) {
     const nm = nameOf(sym);
-    return '<td class="sym">' + (pre || "") + esc(sym) + (isHK(sym) ? '<span class="mk">港股</span>' : "") + (isCashLike(sym) ? '<span class="mk">类现金</span>' : "") + (nm ? '<span class="nm">' + esc(nm) + "</span>" : "") + "</td>";
+    return '<td class="sym">' + (pre || "") + esc(sym) + (isHK(sym) ? '<span class="mk">港股</span>' : "") + (nm ? '<span class="nm">' + esc(nm) + "</span>" : "") + "</td>";
   }
 
   // ---------- asset mix (share of total assets) ----------
-  const CLASS_NAME = { stk: "股票", opt: "期权", cash: "类现金（SGOV）", bond: "国债", dep: "定期存款", dem: "活期存款" };
+  const CLASS_NAME = { stk: "股票", opt: "期权", };
   const SHADES = [1, 0.7, 0.5, 0.36, 0.26];
   function mixItems(c) {
     const d = todayUS(), items = [];
-    for (const s of c.syms) if (s.shares > 0 && Number(state.prices[s.symbol]) > 0) items.push({ k: s.symbol === "SGOV" ? "cash" : "stk", name: s.symbol, sub: nameOf(s.symbol), v: toUSD(s.mv, s.ccy) });
-    for (const f of state.fixed) { const r = fixedAt(f, d); if (r && r.value > 0) items.push({ k: f.kind === "bond" ? "bond" : "dep", name: f.name, sub: f.note || "", v: r.value }); }
+    for (const s of c.syms) if (s.shares > 0 && Number(state.prices[s.symbol]) > 0) items.push({ k: "stk", name: s.symbol, sub: nameOf(s.symbol), v: toUSD(s.mv, s.ccy) });
     for (const o of state.options) { const r = optInfo(o); if (!r.closed && r.value > 0) items.push({ k: "opt", name: o.symbol + " 认购 " + o.strike, sub: "到期 " + md(o.expiry) + " · " + o.contracts + " 张", v: r.value }); }
-    for (const a of state.cash) { const v = cashUSD(a); if (v > 0) items.push({ k: "dem", name: a.name, sub: cashText(a), v }); }
-    const order = { stk: 0, opt: 1, cash: 2, bond: 3, dep: 4, dem: 5 };
+    const order = { stk: 0, opt: 1 };
     items.sort((a, b) => order[a.k] - order[b.k] || b.v - a.v);
     const seen = {};
     for (const it of items) { const n = seen[it.k] = (seen[it.k] || 0) + 1; it.op = SHADES[Math.min(n - 1, SHADES.length - 1)]; }
@@ -1446,24 +1342,22 @@ TAL|好未来|TAL Education
   const MIX = { chart: "#mixChart", tip: "#mixTip", table: "#mix", lay: null,
     tipHtml: (it, total) => '<div class="d">' + esc(it.name) + " · " + CLASS_NAME[it.k] + "</div>" + tipRow("金额", money(it.v)) + tipRow("占总资产", nf2.format((it.v / total) * 100) + "%") };
   wireDonut(MIX);
-  let mixTotalUSD = 0; // the total assets of the last mix render, for the share shown with the demand deposits
 
   function renderMix(c) {
     const items = mixItems(c), total = items.reduce((t, it) => t + it.v, 0);
-    mixTotalUSD = total;
     $("#mixTip").hidden = true;
     const unpriced = c.syms.some((s) => s.shares > 0 && !(Number(state.prices[s.symbol]) > 0));
     $("#mixSum").textContent = unpriced ? "有股票还没有价格，暂不计入；点“刷新数据”取价格。" : items.length ? "共 " + items.length + " 项" : "";
     $("#mixTotal").textContent = total > 0 ? money(total) : "—";
     // Original assets: the money put in and not yet taken back. Current value minus it is the total profit
-    // (unrealized + realized + Treasury and deposit income), the same figure as the profit trend.
-    // The percentage is against the money at work (stock cost + Treasury cost + deposit principal), with no demand deposits in it:
+    // (unrealized + realized + dividends), the same figure as the profit trend.
+    // The percentage is against the money at work (stock cost), with no demand deposits in it:
     // the same figure as the return rate of the profit trend, so one loss never shows two percentages.
-    const fx = fixedNow(), ox = optNow(), as = $("#assetStats"), profit = c.unreal + c.realized + c.dividends + fx.income + ox.unreal + ox.realized, original = total - profit, atWork = c.cost + fx.cost + ox.openCost;
+    const ox = optNow(), as = $("#assetStats"), profit = c.unreal + c.realized + c.dividends + ox.unreal + ox.realized, original = total - profit, atWork = c.cost + ox.openCost;
     as.hidden = !(total > 0);
     as.innerHTML = total > 0 ? stat("现资产", money(total), "", "持仓现在的价值") + stat("原始资产", money(original), "", "投入的本金") +
       stat("总盈亏", signed(profit), tone(profit), [atWork > 0 ? pct((profit / atWork) * 100) : "", "现资产 − 原始资产"].filter(Boolean).join(" · ")) : "";
-    MIX.lay = drawDonut($("#mixChart"), items, total, "资产占比", (it) => (it.k === "stk" || it.k === "cash" ? it.name : CLASS_NAME[it.k].replace("定期存款", "定存").replace("活期存款", "活期")));
+    MIX.lay = drawDonut($("#mixChart"), items, total, "资产占比", (it) => (it.k === "stk" ? it.name : CLASS_NAME[it.k]));
     if (!MIX.lay) {
       $("#mix tbody").innerHTML = '<tr><td colspan="4" class="empty">' + (state.ready ? "还没有持仓。" : "正在读取…") + "</td></tr>";
       $("#mix tfoot").innerHTML = "";
@@ -1483,15 +1377,15 @@ TAL|好未来|TAL Education
 
   // ---------- stocks alone: each stock's share of the stocks, and the stocks' own profit ----------
   function renderStocks(c) {
-    const items = c.syms.filter((s) => s.shares > 0 && !isCashLike(s.symbol) && Number(state.prices[s.symbol]) > 0);
-    $("#stkSum").textContent = !c.priced && c.held ? "有股票还没有价格，暂不计入；点“刷新数据”取价格。" : [items.length ? "共 " + items.filter((s) => !isCashLike(s.symbol)).length + " 只股票" : "", c.fees ? "累计费用 " + money(c.fees) : ""].filter(Boolean).join(" · ");
+    const items = c.syms.filter((s) => s.shares > 0 && Number(state.prices[s.symbol]) > 0);
+    $("#stkSum").textContent = !c.priced && c.held ? "有股票还没有价格，暂不计入；点“刷新数据”取价格。" : [items.length ? "共 " + items.length + " 只股票" : "", c.fees ? "累计费用 " + money(c.fees) : ""].filter(Boolean).join(" · ");
     renderContrib(c);
   }
   // Each stock's own total profit (floating + realized + dividends), sold-out stocks included, as bars either side of zero.
   function renderContrib(c) {
     const box = $("#stkPnl"), list = [];
     for (const s of c.syms) {
-      if (!(s.shares > 0) || isCashLike(s.symbol)) continue;   // sold-out stocks and SGOV (cash) are not drawn
+      if (!(s.shares > 0)) continue;   // sold-out stocks are not drawn
       if (!(Number(state.prices[s.symbol]) > 0)) continue;   // no price yet: its floating profit is unknown
       const v = toUSD(s.unreal + s.realized, s.ccy);   // floating + realized only; dividends are left out
       if (Math.abs(v) >= 0.005) list.push({ sym: s.symbol, v, held: true });
@@ -1504,46 +1398,6 @@ TAL|好未来|TAL Education
       const w = Math.max(0.6, (Math.abs(it.v) / span) * 100), left = it.v >= 0 ? zero : zero - w;
       return '<div class="cb-row" title="' + esc(it.sym) + (it.held ? "" : "（已清仓）") + " " + signed(it.v) + '"><span class="cb-n">' + esc(it.sym) + '</span><div class="cb-track" style="--zero:' + zero.toFixed(2) +
         '%"><i class="cb-bar ' + tone(it.v) + '" style="left:' + left.toFixed(2) + "%;width:" + w.toFixed(2) + '%"></i></div><span class="cb-v ' + tone(it.v) + '">' + signed(it.v) + "</span></div>";
-    }).join("");
-  }
-
-  function renderFixed() {
-    const tb = $("#fixed tbody"), ro = !db || state.canWrite === false, d = todayUS();
-    const fx = fixedNow();
-    $("#fixSum").textContent = state.fixed.length ? "合计 " + money(fx.value) + " · 已计收益 " + signed(fx.income) : "";
-    if (!state.fixed.length) {
-      tb.innerHTML = '<tr><td colspan="9" class="empty">' + (state.ready ? "还没有国债或定期存款。点页面顶部的“＋ 记一笔”，选“国债”或“定期存款”录入。" : "正在读取…") + "</td></tr>";
-      return;
-    }
-    const list = state.fixed.slice().sort((a, b) => (fixedStart(a) < fixedStart(b) ? -1 : 1));
-    tb.innerHTML = list.map((f) => {
-      const c = f.currency || "USD", r = fixedAt(f, d), id = esc(f.id), bond = f.kind === "bond";
-      const left = dayDiff(d, f.maturity), started = d >= fixedStart(f);
-      const term = md(fixedStart(f)) + (bond ? " 结算" : " 存入") + " → " + f.maturity.replace(/-0?/g, "/") +
-        '<span class="cap">' + (left > 0 ? "还有 " + left + " 天到期" : "已到期") + "</span>";
-      const rate = bond
-        ? "票息 " + nf3.format(f.coupon) + "%" + '<span class="cap">买入收益率 ' + nf2.format(bondYield(f) * 100) + "%</span>"
-        : nf2.format(f.rate) + "%";
-      const amt = bond
-        ? money(f.face, c) + '<span class="cap">成交价 ' + nfQ.format(f.price) + "%</span>"
-        : money(f.principal, c);
-      const inc = r ? '<span class="' + tone(r.raw.income) + '">' + signed(r.raw.income, c) + "</span>" + usdCap(r.raw.income, c, true) : '<span class="muted">未开始</span>';
-      const val = !r ? "—" : r.raw.matured ? '<span class="muted">已到期，本金和利息回到活期</span>'
-        : money(r.raw.value, c) + (bond ? '<span class="cap">' + (Number(f.markPrice) > 0 ? "含应计利息 " + money(r.raw.accr, c) : "按买入成本，票息付息日计入") + "</span>" : usdCap(r.raw.value, c));
-      const mark = !bond ? '<span class="muted">—</span>'
-        : '<input class="px fx-mark" type="number" inputmode="decimal" step="any" min="0" data-id="' + id + '" value="' + (Number(f.markPrice) > 0 ? f.markPrice : "") +
-          '" placeholder="%" aria-label="' + esc(f.name) + ' 参考卖出价（%）"' + (ro ? " disabled" : "") + ">" +
-          '<span class="cap">' + (Number(f.markPrice) > 0 ? "按市价 · " + md(f.markDate) : "空着按买入成本") + "</span>";
-      let acts = "";
-      if (!ro) {
-        acts = state.pendingFix === f.id
-          ? '<button class="mini danger" type="button" data-fact="confirm" data-id="' + id + '">确认删除</button><button class="mini" type="button" data-fact="cancel">取消</button>'
-          : '<button class="mini" type="button" data-fact="del" data-id="' + id + '">删除</button>';
-      }
-      return '<tr><td class="fname">' + esc(f.name) + '<span class="nm">' + esc([f.isin, f.note].filter(Boolean).join(" · ")) + "</span></td>" +
-        '<td class="num">' + amt + "</td><td>" + term + '</td><td class="num">' + rate + '</td><td class="num">' + (started ? inc : '<span class="muted">未开始</span>') +
-        '</td><td class="num">' + val + '</td><td class="num">' + mark + '</td><td class="num"><span class="up">' + signed(fixedTotal(f), c) + "</span>" + usdCap(fixedTotal(f), c, true) +
-        '</td><td><div class="acts">' + acts + "</div></td></tr>";
     }).join("");
   }
 
@@ -1573,12 +1427,12 @@ TAL|好未来|TAL Education
     const tb = $("#holdings tbody");
     const usdMV = (s) => (s.shares > 0 ? toUSD((Number(state.prices[s.symbol]) || 0) * s.shares || s.cost, s.ccy) : -1);
     // Sold-out stocks are left out: their realized profit is in the stats above.
-    const rows = c.syms.filter((s) => s.shares > 0 && !isCashLike(s.symbol)).sort((a, b) => usdMV(b) - usdMV(a) || a.symbol.localeCompare(b.symbol));
+    const rows = c.syms.filter((s) => s.shares > 0).sort((a, b) => usdMV(b) - usdMV(a) || a.symbol.localeCompare(b.symbol));
     if (!rows.length) {
       tb.innerHTML = '<tr><td colspan="6" class="empty">' + (!state.ready ? "正在读取持仓…" : c.syms.length ? "股票都已清仓。"
         : "还没有持仓。点页面顶部的“＋ 记一笔”录入第一笔买入，这里会显示股数、平均成本和盈亏。") + "</td></tr>";
     } else {
-      const stockTotal = rows.reduce((t, s) => t + (!isCashLike(s.symbol) && Number(state.prices[s.symbol]) > 0 ? toUSD(Number(state.prices[s.symbol]) * s.shares, s.ccy) : 0), 0);
+      const stockTotal = rows.reduce((t, s) => t + (Number(state.prices[s.symbol]) > 0 ? toUSD(Number(state.prices[s.symbol]) * s.shares, s.ccy) : 0), 0);
       tb.innerHTML = rows.map((s) => {
         const avg = s.cost / s.shares;
         const px = Number(state.prices[s.symbol]) || 0;
@@ -1596,7 +1450,7 @@ TAL|好未来|TAL Education
         const dayCell = day && day.base > 0
           ? '<span class="' + tone(day.amount) + '">' + pct((day.amount / day.base) * 100) + "</span><small>" + signed(day.amount, s.ccy) + (day.traded ? '<span class="cap">含当日买卖</span>' : "") + "</small>"
           : '<span class="muted">—</span>';
-        const share = px <= 0 ? "" : isCashLike(s.symbol) ? '<span class="cap">类现金' + (mixTotalUSD > 0 ? " · 占总资产 " + nf2.format((toUSD(s.mv, s.ccy) / mixTotalUSD) * 100) + "%" : "") + " · 按成本，分红到账才计盈利</span>"
+        const share = px <= 0 ? ""
           : stockTotal > 0 ? '<span class="cap">占股票 ' + nf2.format((toUSD(px * s.shares, s.ccy) / stockTotal) * 100) + "%</span>" : "";
         return "<tr>" + symCell(s.symbol) + '<td class="num">' + nfQ.format(s.shares) + share + '</td><td class="num">' + price(avg, s.ccy) +
           '</td><td class="num">' + (px > 0 ? price(px, s.ccy) : '<span class="muted">—</span>') + (cap ? '<span class="cap">' + cap + "</span>" : "") + '</td><td class="num">' + dayCell + '</td><td class="num">' + uCell + "</td></tr>";
@@ -1612,8 +1466,8 @@ TAL|好未来|TAL Education
   // One row per trading day since the first trade, valued at that day's closes. When the holdings table has a
   // newer price (typed in, or the evening open), one extra "最新" row uses those prices so both agree.
   function pnlSeries(list) {
-    if (!list.length && !state.fixed.length && !state.options.length) return [];
-    const first = [list.length ? list[0].date : "9999"].concat(state.fixed.map(fixedStart), state.options.map((o) => o.openDate)).sort()[0], days = new Set();
+    if (!list.length && !state.options.length) return [];
+    const first = [list.length ? list[0].date : "9999"].concat(state.options.map((o) => o.openDate)).sort()[0], days = new Set();
     for (const sym of Object.keys(state.history)) for (const d of Object.keys(state.history[sym])) if (d >= first) days.add(d);
     const sorted = [...days].sort(), lastHist = sorted[sorted.length - 1] || "";
     let live = "";
@@ -1627,8 +1481,8 @@ TAL|好未来|TAL Education
         if (q && q.kind === "live" && q.date === lastHist && Number(state.prices[sym]) > 0) live = lastHist;
       }
     }
-    // With bonds or deposits, the last point is today, so accrued interest matches the summary.
-    if ((state.fixed.length || state.options.length) && todayUS() > (live || lastHist)) live = todayUS();
+    // With options, the last point is today, so their mark matches the summary.
+    if (state.options.length && todayUS() > (live || lastHist)) live = todayUS();
     if (live && live !== lastHist) sorted.push(live);
     const pos = {}, px = {};
     let realized = 0, dividends = 0, k = 0, prev = 0;
@@ -1648,18 +1502,10 @@ TAL|好未来|TAL Education
         if (c != null) px[sym] = Number(c);
         const s = pos[sym];
         if (s.shares > 1e-9 && px[sym] != null) {
-          const co = toUSD(s.cost, s.ccy), v = isCashLike(sym) ? co : toUSD(px[sym] * s.shares, s.ccy);
+          const co = toUSD(s.cost, s.ccy), v = toUSD(px[sym] * s.shares, s.ccy);
           value += v; cost += co;
           bySym.push({ sym, close: px[sym], ccy: s.ccy, unreal: v - co });
         }
-      }
-      let fixedValue = 0, fixedCost = 0, fixedIncome = 0;
-      const byFixed = [];
-      for (const f of state.fixed) {
-        const r = fixedAt(f, d);
-        if (!r) continue;
-        fixedValue += r.value; fixedCost += r.cost; fixedIncome += r.income;
-        byFixed.push({ name: f.name, income: r.income });
       }
       let opt = 0, optCost = 0;
       for (const o of state.options) {
@@ -1667,9 +1513,9 @@ TAL|好未来|TAL Education
         const r = optInfo(o);
         if (r.closed && o.closeDate <= d) opt += r.realized; else { optCost += r.cost; if (isLive && !r.closed) opt += r.unreal; }
       }
-      const total = value - cost + realized + dividends + fixedIncome + opt, day = total - prev, base = cost + fixedCost + optCost;
+      const total = value - cost + realized + dividends + opt, day = total - prev, base = cost + optCost;
       prev = total;
-      return { date: d, live: isLive, value, cost, realized, dividends, total, day, pct: base > 0 ? total / base : null, bySym, trades, fixedValue, fixedCost, fixedIncome, byFixed, opt, optCost };
+      return { date: d, live: isLive, value, cost, realized, dividends, total, day, pct: base > 0 ? total / base : null, bySym, trades, opt, optCost };
     });
   }
   // One year from the first investment; the calendar covers it.
@@ -1732,7 +1578,7 @@ TAL|好未来|TAL Education
     const b = e.target.closest("button.c");
     if (!b) return;
     const i = cal.rows.findIndex((r) => r.date === b.dataset.d), r = cal.rows[i], prev = cal.rows[i - 1];
-    const pv = prev ? prev.value + prev.fixedValue : 0;
+    const pv = prev ? prev.value : 0;
     document.querySelectorAll("#calGrid .c.on").forEach((c) => c.classList.remove("on"));
     b.classList.add("on");
     const tip = $("#calTip");
@@ -1763,11 +1609,10 @@ TAL|好未来|TAL Education
   const pnlFmt = (v) => (pnlMode === "pct" ? pct(v) : signed(v));
 
   // The parts of a day's total profit; they add up to it exactly: price change of stocks (unrealized and realized,
-  // after fees), dividends after tax, and interest of Treasuries and deposits. Parts that never occurred are left out.
+  // after fees) and dividends after tax. Parts that never occurred are left out.
   function returnParts(r) {
     const parts = [["股价涨跌", r.value - r.cost + r.realized]];
     if (Math.abs(r.dividends) >= 0.005) parts.push(["分红", r.dividends]);
-    if (state.fixed.length) parts.push(["国债和定存", r.fixedIncome]);
     if (state.options.length) parts.push(["期权", r.opt]);
     return parts;
   }
@@ -1782,7 +1627,7 @@ TAL|好未来|TAL Education
     if (!rows.length) {
       empty.hidden = false;
       empty.textContent = !state.ready || !state.histReady ? "正在读取收盘价…"
-        : list.length || state.fixed.length ? "还没有收盘价数据，点“刷新数据”后显示。" : "录入第一笔买入后，这里会画出每天的累计收益。";
+        : list.length ? "还没有收盘价数据，点“刷新数据”后显示。" : "录入第一笔买入后，这里会画出每天的累计收益。";
       tot.textContent = "—"; tot.className = "pnl-total"; sub.innerHTML = ""; stats.hidden = true; $("#pnlParts").innerHTML = "";
       return;
     }
@@ -1955,9 +1800,7 @@ TAL|好未来|TAL Education
       row(esc(s.sym) + "<i>" + (r.live ? "现 " : "收 ") + price(s.close, s.ccy) + "</i>", signed(s.unreal), tone(s.unreal))).join("");
     if (Math.abs(r.realized) >= 0.005) html += row("已实现", signed(r.realized), tone(r.realized));
     if (Math.abs(r.dividends) >= 0.005) html += row("分红", signed(r.dividends), tone(r.dividends));
-    html += r.byFixed.map((f) => row(esc(f.name), signed(f.income), tone(f.income))).join("");
     html += "<hr>" + row("股票市值", money(r.value)) + row("股票成本", money(r.cost));
-    if (r.byFixed.length) html += row("国债和定存", money(r.fixedValue));
     if (r.trades.length) {
       html += "<hr>" + r.trades.map((t) => '<div class="t ' + (t.side === "sell" ? "down" : t.side === "split" ? "" : "up") + '">' + md(t.date) + " " + recordText(t) + "</div>").join("");
     }
@@ -2101,7 +1944,7 @@ TAL|好未来|TAL Education
   // the prices in the holdings table, so during a session (the server refreshes them every 30 seconds) it moves with them.
   function renderQuote(c) {
     const box = $("#quoteBox");
-    const rows = c.syms.filter((s) => s.shares > 0 && !isCashLike(s.symbol)).map((s) => { // SGOV stands in for cash, so it is not part of the stock card
+    const rows = c.syms.filter((s) => s.shares > 0).map((s) => {
       const qt = state.quotes[s.symbol];
       const price = Number(state.prices[s.symbol]) || 0;
       return { symbol: s.symbol, shares: s.shares, ccy: s.ccy, avg: s.cost / s.shares, price,
@@ -2299,7 +2142,6 @@ TAL|好未来|TAL Education
   // ---------- demand deposits (活期存款): one account, several currencies ----------
   const CASH_CCY = ["CNY", "HKD", "USD"], CCY_NAME = { CNY: "人民币", HKD: "港元", USD: "美元" };
   const cashUSD = (a) => CASH_CCY.reduce((t, k) => t + (a.bal[k] > 0 ? toUSD(a.bal[k], k) : 0), 0);
-  const cashText = (a) => CASH_CCY.filter((k) => a.bal[k] > 0).map((k) => money(a.bal[k], k)).join(" · ");
   const cnyNote = () => " · 人民币汇率还没取到，暂按 " + CNY_FALLBACK + " 折算，点“刷新数据”更新";
   function applyCash(snap) {
     state.cash = snap.docs.map((doc) => {
@@ -2322,7 +2164,7 @@ TAL|好未来|TAL Education
     if (acct && acct.date) {
       const since = acct.asOf || acct.date + "T23:59:59.999Z", adj = { CNY: 0, HKD: 0, USD: 0 };
       // Recorded after the balance was typed, and not dated before that day (an old trade filled in later is already in the balance).
-      const fresh = (r) => String(r.createdAt || "") > since && String(r.date || fixedStart(r) || "") >= since.slice(0, 10);
+      const fresh = (r) => String(r.createdAt || "") > since && String(r.date || "") >= since.slice(0, 10);
       for (const t of state.trades) {
         if (t.currency !== "USD" || !fresh(t)) continue;
         const gross = (Number(t.shares) || 0) * (Number(t.price) || 0), fee = Number(t.fees) || 0;
@@ -2336,20 +2178,10 @@ TAL|好未来|TAL Education
         if (o.closeDate && fresh({ createdAt: o.closedAt, date: o.closeDate })) adj.USD += info.proceeds;
       }
       const sinceDay = since.slice(0, 10), today = todayUS();
-      // Dividends are cash on their pay day (SGOV's come by themselves); interest and principal likewise when a Treasury pays or matures.
+      // Dividends are cash on their pay day (SGOV's come by themselves).
       for (const t of allRecords()) {
         if (t.side !== "dividend" || tradeCcy(t) !== "USD" || t.date > today) continue;
         if (t.auto ? t.date > sinceDay : fresh(t)) adj.USD += (Number(t.amount) || 0) - (Number(t.tax) || 0);
-      }
-      for (const f of state.fixed) {
-        const cc = f.currency || "USD";
-        if (adj[cc] == null) continue;
-        if (fresh(f)) adj[cc] -= f.kind === "bond" ? (f.face * f.price) / 100 + (f.accruedPaid || 0) : f.principal;
-        if (f.kind === "bond") {
-          const cpn = (f.face * f.coupon) / 100 / (f.freq || 2);
-          for (const c of coupons(f)) if (c > f.settle && c > sinceDay && c <= today) adj[cc] += cpn;
-          if (f.maturity > sinceDay && f.maturity <= today) adj[cc] += f.face;
-        } else if (f.maturity > sinceDay && f.maturity <= today) adj[cc] += f.principal + f.interest;
       }
       acct.auto = adj.USD;
       acct.autoHKD = adj.HKD;
@@ -2363,7 +2195,7 @@ TAL|好未来|TAL Education
   function renderCash() {
     const tb = $("#cash tbody"), ro = !db || state.canWrite === false;
     const total = state.cash.reduce((t, a) => t + cashUSD(a), 0), needCny = !state.cny && state.cash.some((a) => a.bal.CNY > 0);
-    $("#cashSum").textContent = state.cash.length ? "合计 " + money(total) + (mixTotalUSD > 0 ? "，占总资产 " + nf2.format((total / mixTotalUSD) * 100) + "%" : "") + (needCny ? cnyNote() : "") : "";
+    $("#cashSum").textContent = state.cash.length ? "合计 " + money(total) + (needCny ? cnyNote() : "") : "";
     if (!state.cash.length) {
       tb.innerHTML = '<tr><td colspan="7" class="empty">' + (state.ready ? "还没有记录活期存款。在“＋ 记一笔”里选“活期存款”添加。" : "正在读取…") + "</td></tr>";
       return;
@@ -2727,7 +2559,6 @@ TAL|好未来|TAL Education
     renderPnl(list);
     renderPlan(list);
     renderHoldings(c);
-    renderFixed();
     renderOptions();
     fillPredPick();
     renderPredict();
@@ -3042,84 +2873,15 @@ TAL|好未来|TAL Education
     }
   });
 
-  // Treasuries and deposits: kind switch, save, reference price, delete.
+  // Entry form: which kind of record is being entered.
   document.querySelectorAll('input[name="ekind"]').forEach((r) => r.addEventListener("change", () => {
-    const kind = document.querySelector('input[name="ekind"]:checked').value, bond = kind === "bond";
-    $("#tradeForm").hidden = kind !== "stk"; $("#fixForm").hidden = kind !== "bond" && kind !== "deposit";
+    const kind = document.querySelector('input[name="ekind"]:checked').value;
+    $("#tradeForm").hidden = kind !== "stk";
     $("#cashForm").hidden = kind !== "cash"; $("#inForm").hidden = kind !== "inflow"; $("#optForm").hidden = kind !== "opt";
     if (kind === "opt" && !$("#o-date").value) $("#o-date").value = todayUS();
     if (kind === "inflow" && !$("#i-date").value) $("#i-date").value = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(new Date()); // the transfer is made on a Beijing day
     if (kind === "inflow" && !$("#i-time").value) $("#i-time").value = bjNowHM();
-    $("#fs-bond").hidden = !bond; $("#fs-dep").hidden = bond;
-    $("#x-name").placeholder = bond ? "例如：美国国债 4.25% 2029/6/30" : "例如：美元定期 12 个月";
   }));
-  const fixMsg = (t, k) => { const el = $("#fixMsg"); el.textContent = t; el.dataset.kind = k || ""; };
-  $("#fixForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (!db) { fixMsg("还连不上数据库，暂时不能保存。", "err"); return; }
-    const bond = $("#ek-bond").checked, val = (id) => parseFloat($(id).value), okD = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
-    const note = $("#x-note").value.trim().slice(0, 120);
-    let doc;
-    if (bond) {
-      const face = val("#b-face"), price = val("#b-price"), coupon = val("#b-cpn"), trade = $("#b-trade").value, maturity = $("#b-end").value;
-      if (!(face > 0) || !(price > 0) || !(coupon >= 0)) { fixMsg("面值、成交价格（%）和票面利率都要填。", "err"); return; }
-      if (!okD(trade) || !okD(maturity) || maturity <= trade) { fixMsg("请填成交日期和到期日，到期日要晚于成交日期。", "err"); return; }
-      const settle = addDays(trade, 1);
-      doc = { kind: "bond", currency: "USD", face, price, coupon, freq: 2, tradeDate: trade, settle, maturity, isin: $("#b-isin").value.trim().toUpperCase().slice(0, 12) };
-      const accRaw = $("#b-acc").value.trim();
-      if (accRaw !== "") doc.accruedPaid = parseFloat(accRaw);
-      else { const cs = coupons(doc); doc.accruedPaid = r2((face * coupon / 200) * dayDiff(cs[0], settle) / dayDiff(cs[0], cs[1])); }
-      if (!(doc.accruedPaid >= 0)) { fixMsg("应计利息不能是负数。", "err"); return; }
-      doc.name = $("#x-name").value.trim().slice(0, 60) || "美国国债 " + coupon + "% " + maturity.replace(/-0?/g, "/");
-    } else {
-      const principal = val("#d-amt"), rate = val("#d-rate"), start = $("#d-start").value, maturity = $("#d-end").value, currency = $("#d-ccy").value;
-      if (!(principal > 0) || !(rate >= 0)) { fixMsg("本金和年利率都要填。", "err"); return; }
-      if (!okD(start) || !okD(maturity) || maturity <= start) { fixMsg("请填存款日期和到期日，到期日要晚于存款日期。", "err"); return; }
-      const intRaw = $("#d-int").value.trim();
-      const interest = intRaw !== "" ? parseFloat(intRaw) : r2(principal * rate / 100 * dayDiff(start, maturity) / (currency === "HKD" ? 365 : 360));
-      if (!(interest >= 0)) { fixMsg("到期利息不能是负数。", "err"); return; }
-      doc = { kind: "deposit", currency, principal, rate, start, maturity, interest, autoRenew: false,
-        name: $("#x-name").value.trim().slice(0, 60) || (currency === "HKD" ? "港元" : "美元") + "定期" };
-    }
-    doc.note = note; doc.createdAt = new Date().toISOString();
-    const btn = $("#fixSave");
-    btn.disabled = true;
-    try {
-      await db.collection("fixed").add(doc);
-      fixMsg("已保存：" + doc.name + "。", "ok");
-      $("#fixForm").reset();
-    } catch (err) {
-      fixMsg(errText(err), "err");
-    } finally {
-      btn.disabled = false;
-    }
-  });
-  $("#fixed").addEventListener("change", async (e) => {
-    const el = e.target;
-    if (!el.classList || !el.classList.contains("fx-mark") || !db) return;
-    const raw = el.value.trim(), v = parseFloat(raw);
-    if (raw !== "" && !(v > 50 && v < 150)) { setStatus("参考卖出价按面值的百分比填，例如 98.40。", "err"); render(); return; }
-    try {
-      await db.doc("fixed/" + el.dataset.id).update(raw === "" ? { markPrice: null, markDate: null } : { markPrice: v, markDate: todayUS() });
-    } catch (err) { setStatus(errText(err), "err"); render(); }
-  });
-  $("#fixed").addEventListener("click", async (e) => {
-    const b = e.target.closest("button[data-fact]");
-    if (!b) return;
-    const act = b.dataset.fact;
-    if (act === "del") { state.pendingFix = b.dataset.id; render(); return; }
-    if (act === "cancel") { state.pendingFix = null; render(); return; }
-    if (act === "confirm" && db) {
-      b.disabled = true;
-      try {
-        const f = state.fixed.find((x) => x.id === b.dataset.id);
-        await db.doc("fixed/" + b.dataset.id).delete();
-        state.pendingFix = null;
-        setStatus("已删除一条国债或定存记录。", "ok");
-      } catch (err) { setStatus(errText(err), "err"); render(); }
-    }
-  });
-
   function readOnly(msg, kind) {
     $("#entryBtn").hidden = $("#impOpen").hidden = true;
     setStatus(msg, kind);
@@ -3137,7 +2899,6 @@ TAL|好未来|TAL Education
 
   // ---------- import: screenshots, pasted tables, files ----------
   const impDlg = $("#importDlg");
-  let impFixedList = [];
   const impSay = (sel, text, kind) => { const el = $(sel); el.textContent = text; el.dataset.kind = kind || ""; };
   async function openImport() {
     if (entryDlg.open) entryDlg.close();
@@ -3205,7 +2966,7 @@ TAL|好未来|TAL Education
   }
 
   // The review table: one editable row per trade; duplicates of saved trades (or of each other) start unticked.
-  function impShow(rows, fixed) {
+  function impShow(rows) {
     const have = new Set(state.trades.map(impKey)), seen = new Set();
     const list = rows.map((r) => {
       const raw = String(r.symbol == null ? "" : r.symbol).trim();
@@ -3216,9 +2977,6 @@ TAL|好未来|TAL Education
       seen.add(k);
       return t;
     });
-    const sameFixed = (a, b) => a.name === b.name && a.maturity === b.maturity && fixedStart(a) === fixedStart(b);
-    impFixedList = fixed.filter((f) => !state.fixed.some((x) => sameFixed(x, f)));
-    const skipped = fixed.length - impFixedList.length;
     const opt = (v, label, cur) => '<option value="' + v + '"' + (cur === v ? " selected" : "") + ">" + label + "</option>";
     const num = (n) => (Number.isFinite(n) ? String(n) : "");
     $("#impTable tbody").innerHTML = list.length ? list.map((t) => {
@@ -3234,11 +2992,6 @@ TAL|好未来|TAL Education
         '<td class="imp-flag">' + flag + "</td></tr>";
     }).join("") : '<tr><td colspan="9" class="empty">没有交易记录。</td></tr>';
     $("#impAll").checked = list.length > 0 && list.every((t) => !t.dup && !impCheck(t));
-    const fx = $("#impFixed");
-    fx.hidden = !fixed.length;
-    fx.innerHTML = impFixedList.length
-      ? '<input type="checkbox" id="impFixedOn" checked> 同时导入 ' + impFixedList.length + " 条国债或定期存款" + (skipped ? "（另有 " + skipped + " 条已经有了，跳过）" : "")
-      : fixed.length ? "文件里的 " + fixed.length + " 条国债或定期存款都已经有了，跳过。" : "";
     impSay("#impSaveMsg", "", "");
     $("#impReview").hidden = false;
   }
@@ -3270,14 +3023,14 @@ TAL|好未来|TAL Education
       }
     }
     btn.disabled = false;
-    if (rows.length) impShow(rows, []);
+    if (rows.length) impShow(rows);
     impSay("#impMsg", rows.length ? "识别出 " + rows.length + " 笔，请逐行核对日期、代码、股数和价格，改好后再导入。" + (errs.length ? errs.join("；") : "")
       : errs.join("；") || "截图里没有找到成交记录。", rows.length ? "ok" : "err");
   });
   $("#impPasteGo").addEventListener("click", () => {
     const rows = parseTable($("#impText").value);
     if (!rows.length) { impSay("#impMsg", "先粘贴要导入的几行。", "err"); return; }
-    impShow(rows, []);
+    impShow(rows);
     impSay("#impMsg", "读到 " + rows.length + " 行，请核对后导入。", "ok");
   });
   $("#impFile").addEventListener("change", async (e) => {
@@ -3287,14 +3040,13 @@ TAL|好未来|TAL Education
     if (/\.json$/i.test(f.name) || text.trim().startsWith("{")) {
       try {
         const j = JSON.parse(text), tr = Object.values(j.trades || {});
-        const fx = Object.values(j.fixed || {}).filter((x) => x && (x.kind === "bond" || x.kind === "deposit"));
-        if (!tr.length && !fx.length) throw new Error("empty");
-        impShow(tr, fx);
-        impSay("#impMsg", "文件里有 " + tr.length + " 笔交易" + (fx.length ? "、" + fx.length + " 条国债或定期存款" : "") + "，请核对后导入。", "ok");
+        if (!tr.length) throw new Error("empty");
+        impShow(tr);
+        impSay("#impMsg", "文件里有 " + tr.length + " 笔交易，请核对后导入。", "ok");
       } catch (err) { impSay("#impMsg", "读不懂这个文件，请选择在“账号”页导出的 JSON 文件。", "err"); }
     } else {
       const rows = parseTable(text);
-      if (rows.length) impShow(rows, []);
+      if (rows.length) impShow(rows);
       impSay("#impMsg", rows.length ? "读到 " + rows.length + " 行，请核对后导入。" : "文件里没有读到交易。", rows.length ? "ok" : "err");
     }
     e.target.value = "";
@@ -3314,18 +3066,17 @@ TAL|好未来|TAL Education
       tr.querySelector(".imp-flag").textContent = err;
       if (err) bad++; else { tr.querySelector(".imp-sym").value = sym; trades.push(t); }
     });
-    const fixed = $("#impFixedOn") && $("#impFixedOn").checked ? impFixedList : [];
     if (bad) { impSay("#impSaveMsg", "有 " + bad + " 行要先改好（看最后一列），或者取消勾选。", "err"); return; }
-    if (!trades.length && !fixed.length) { impSay("#impSaveMsg", "没有勾选要导入的记录。", "err"); return; }
+    if (!trades.length) { impSay("#impSaveMsg", "没有勾选要导入的记录。", "err"); return; }
     const btn = $("#impSave");
     btn.disabled = true;
     try {
-      const r = await window.ledgerApi("POST", "/api/import", { trades, fixed });
-      const [t, hi, c, fx] = await Promise.all([db.collection("trades").get(), db.collection("history").get(), db.doc("config/main").get(), db.collection("fixed").get()]);
-      applyTrades(t); applyHistory(hi); applyConfig(c); applyFixed(fx);
+      const r = await window.ledgerApi("POST", "/api/import", { trades });
+      const [t, hi, c] = await Promise.all([db.collection("trades").get(), db.collection("history").get(), db.doc("config/main").get()]);
+      applyTrades(t); applyHistory(hi); applyConfig(c);
       $("#impReview").hidden = true;
       $("#impText").value = ""; $("#impImg").value = "";
-      impSay("#impMsg", "已导入 " + r.trades + " 笔交易" + (r.fixed ? "、" + r.fixed + " 条国债或定期存款" : "") + "。新股票的价格正在自动获取……", "ok");
+      impSay("#impMsg", "已导入 " + r.trades + " 笔交易。新股票的价格正在自动获取……", "ok");
       if (r.trades && !$("#refreshBtn").disabled) $("#refreshBtn").click();
     } catch (err) {
       impSay("#impSaveMsg", err.code === "invalid_argument" || err.code === "quota_exceeded" ? err.message : errText(err), "err");
@@ -3364,27 +3115,9 @@ TAL|好未来|TAL Education
     db.collection("checks").onSnapshot(applyChecks, () => {});
     db.doc("config/actions").onSnapshot(applyDismissed, () => {});
     db.doc("config/main").onSnapshot(applyConfig, () => {});
-    db.collection("fixed").onSnapshot(applyFixed, () => {});
     db.collection("cash").onSnapshot(applyCash, () => {});
     db.collection("inflow").onSnapshot(applyInflow, () => {});
     db.collection("options").onSnapshot(applyOptions, () => {});
-  }
-
-  function applyFixed(snap) {
-    const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
-    state.fixed = snap.docs.map((doc) => {
-      const x = doc.data() || {};
-      return {
-        id: doc.id, kind: x.kind === "bond" ? "bond" : "deposit", name: String(x.name || (x.kind === "bond" ? "国债" : "定期存款")),
-        currency: x.currency === "HKD" ? "HKD" : "USD", note: x.note || "", isin: x.isin || "",
-        principal: num(x.principal), rate: num(x.rate), start: x.start, interest: num(x.interest),
-        face: num(x.face), price: num(x.price), coupon: num(x.coupon), freq: num(x.freq) || 2, settle: x.settle,
-        accruedPaid: num(x.accruedPaid) || 0, markPrice: num(x.markPrice), markDate: x.markDate || "", maturity: x.maturity, createdAt: String(x.createdAt || ""),
-      };
-    }).filter((f) => /^\d{4}-\d{2}-\d{2}$/.test(f.maturity) && /^\d{4}-\d{2}-\d{2}$/.test(fixedStart(f) || "") &&
-      (f.kind === "bond" ? f.face > 0 && f.price > 0 && f.coupon >= 0 : f.principal > 0 && f.interest >= 0));
-    if (state.pendingFix && !state.fixed.some((f) => f.id === state.pendingFix)) state.pendingFix = null;
-    render();
   }
 
   function applyTrades(snap) {
@@ -3425,8 +3158,8 @@ TAL|好未来|TAL Education
     setStatus("正在从腾讯财经、新浪财经取最新价格和汇率…", "");
     try {
       const r = await window.ledgerApi("POST", "/api/refresh");
-      const [t, hi, c, fx, ac, ck] = await Promise.all([db.collection("trades").get(), db.collection("history").get(), db.doc("config/main").get(), db.collection("fixed").get(), db.collection("actions").get(), db.collection("checks").get()]);
-      applyTrades(t); applyHistory(hi); applyConfig(c); applyFixed(fx); applyActions(ac); applyChecks(ck);
+      const [t, hi, c, ac, ck] = await Promise.all([db.collection("trades").get(), db.collection("history").get(), db.doc("config/main").get(), db.collection("actions").get(), db.collection("checks").get()]);
+      applyTrades(t); applyHistory(hi); applyConfig(c); applyActions(ac); applyChecks(ck);
       const errs = Object.keys(r.errors || {}), kept = r.kept_manual || [];
       setStatus("已更新 " + Object.keys(r.updated || {}).length + " 只股票的价格和汇率（" + stamp(state.updatedAt) + "，香港时间）" +
         (kept.length ? "；" + kept.join("、") + " 保留你手动填的价格" : "") + (errs.length ? "；没取到：" + errs.join("、") : "") + "。", errs.length ? "err" : "ok");

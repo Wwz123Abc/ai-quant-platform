@@ -4,7 +4,7 @@
 Standard library only (Python 3.10+). Serves the ledger pages to registered accounts, keeps each account's
 records in SQLite as small JSON documents grouped in collections, and refreshes prices, daily closes and
 exchange rates from Tencent Finance (quotes, daily bars) and Sina Finance (FX, gold). Market data (closes,
-daily bars, gold, USD/CNY) is shared by everyone; trades, Treasuries and deposits, settings and reading
+daily bars, gold, USD/CNY) is shared by everyone; trades, settings and reading
 notes belong to one account and only it can read them.
 
   python3 app.py serve [--host 127.0.0.1] [--port 5090]
@@ -43,7 +43,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
 DB_PATH = os.path.join(DATA, "ledger.db")
 STATIC = os.path.join(ROOT, "static")
-USER_COLLS = {"trades", "fixed", "cash", "inflow", "options", "config", "reading", "plan"}
+USER_COLLS = {"trades", "cash", "inflow", "options", "config", "reading", "plan"}
 SHARED_COLLS = {"history", "candles", "watch", "actions", "checks"}  # market data: written only by the server, uid 0
 PAGES = {"/": "index.html", "/index.html": "index.html", "/reading": "reading.html", "/account": "account.html"}
 PUBLIC_PAGES = {"/privacy": "privacy.html"}
@@ -338,7 +338,7 @@ def trades_for_programs(docs):
 
 
 # ---------------------------------------------------------------- read-only keys
-# One per account, for the owner's own programs: it reads trades, Treasuries and deposits, and cash through
+# One per account, for the owner's own programs: it reads trades and cash through
 # GET /api/holdings and nothing else. Only its SHA-256 is stored; the key itself is shown once, when created.
 
 def read_token_hash(token):
@@ -1092,8 +1092,8 @@ def clean_trade(t):
             "shares": shares, "price": price, "fees": fees, "note": str(t.get("note") or "")[:120], "createdAt": now_iso()}
 
 
-def import_records(uid, trades, fixed):
-    rows = [("trades", t) for t in trades] + [("fixed", f) for f in fixed]
+def import_records(uid, trades):
+    rows = [("trades", t) for t in trades]
     with write_lock, db() as con:
         for coll, data in rows:
             id_ = "i" + dt.datetime.now().strftime("%Y%m%d%H%M%S") + secrets.token_hex(4)
@@ -1267,7 +1267,7 @@ class Handler(BaseHTTPRequestHandler):
             if too_many(holdings_calls, ruid, 120, 3600):
                 return self.send_json(429, {"error": "读取太频繁，一小时最多 120 次。"})
             note(holdings_calls, ruid)
-            body = {c: [{"id": d["id"], **d["data"]} for d in list_docs(ruid, c)] for c in ("fixed", "cash")}
+            body = {c: [{"id": d["id"], **d["data"]} for d in list_docs(ruid, c)] for c in ("cash",)}
             body["trades"] = trades_for_programs(list_docs(ruid, "trades"))
             return self.send_json(200, {"account": get_user_by_id(ruid)["name"], "generated": now_iso(), **body})
 
@@ -1351,19 +1351,16 @@ class Handler(BaseHTTPRequestHandler):
 
         if parts == ["import"] and method == "POST":
             b = self.body()
-            trades, fixed = b.get("trades") or [], b.get("fixed") or []
-            if not isinstance(trades, list) or not isinstance(fixed, list) or len(trades) + len(fixed) > MAX_IMPORT:
+            trades = b.get("trades") or []
+            if not isinstance(trades, list) or len(trades) > MAX_IMPORT:
                 return self.send_json(400, {"error": "一次最多导入 %d 条。" % MAX_IMPORT})
             good = [clean_trade(t) for t in trades]
             if None in good:
                 return self.send_json(400, {"error": "第 %d 笔交易的内容不完整或格式不对。" % (good.index(None) + 1)})
-            fx = [f for f in fixed if isinstance(f, dict) and f.get("kind") in ("bond", "deposit")]
-            if len(fx) != len(fixed):
-                return self.send_json(400, {"error": "国债或定存记录的格式不对。"})
-            if count_docs(uid) + len(good) + len(fx) > MAX_DOCS:
+            if count_docs(uid) + len(good) > MAX_DOCS:
                 return self.send_json(507, {"error": "记录太多了，每个账号最多 %d 条。" % MAX_DOCS})
-            import_records(uid, good, fx)
-            return self.send_json(200, {"trades": len(good), "fixed": len(fx)})
+            import_records(uid, good)
+            return self.send_json(200, {"trades": len(good)})
         if parts == ["recognize"] and method == "GET":
             today = dt.date.today().isoformat()
             return self.send_json(200, {"enabled": bool(vision_key()), "service": vision_service()[2], "left": max(0, VISION_PER_DAY - vision_used.get((today, uid), 0))})
