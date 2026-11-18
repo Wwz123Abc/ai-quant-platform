@@ -8,7 +8,7 @@ import { ErrorBox, Stat } from "../components/ui";
 /** The AI report of one stock inside the stock analysis: the newest finished report with its summary, a button to make a new one
  *  (at most one per stock per close, and only when you press it), and what an unfinished run is doing. `closeDate` is the date of
  *  the latest close the analysis above was computed on. */
-export default function AiPanel({ symbol, closeDate }: { symbol: string; closeDate: string | null }) {
+export default function AiPanel({ symbol, closeDate, onLabel }: { symbol: string; closeDate: string | null; onLabel?: (s: string) => void }) {
   const qc = useQueryClient();
   const status = useQuery({ queryKey: ["ai-status"], queryFn: () => api<AiStatus>("/api/ai/status") });
   const runs = useQuery({
@@ -39,6 +39,9 @@ export default function AiPanel({ symbol, closeDate }: { symbol: string; closeDa
   const blocked = !ready || create.isPending || !!pending || upToDate;
   const run = detail.data;
   // pressing 分析 starts the AI report too: once per analysis, and only when there is nothing running and no report for this close yet
+  // the tab title says where the report stands: running, or the rating of the newest one
+  const label = pending ? "生成中" : create.isPending ? "提交中" : done?.rating ? RATING[done.rating] ?? done.rating : "";
+  useEffect(() => { onLabel?.(label); }, [label]); // eslint-disable-line react-hooks/exhaustive-deps
   const autoStarted = useRef(false);
   useEffect(() => {
     if (autoStarted.current || !runs.isSuccess || !st) return;
@@ -49,10 +52,7 @@ export default function AiPanel({ symbol, closeDate }: { symbol: string; closeDa
   return (
     <div className="card">
       <h2>AI 研报</h2>
-      <p className="hint">
-        多个 AI 角色（技术、情绪、新闻、基本面分析师 → 多空辩论 → 交易员 → 风控）读完上面这些数据后写的分析和 5 档评级。上面带“核对过的数据”的数字是平台算的，AI
-        被要求直接引用；它自己补充的数字可能有误，报告末尾会标出找不到来源的。点“分析”时会同时开始生成（同一只股票同一个收盘日只生成一次，已经是最新的不会重复收费）。评级只作参考，不改变上面按你的规则得出的结论。
-      </p>
+      <p className="hint">多个 AI 角色读完这页的数据后写的分析和评级，点“分析”时同时生成，同一收盘日只生成一次。评级只作参考，不改变按你的规则得出的结论。</p>
       {st && !st.available ? <div className="notice">没有安装 AI 组件。</div> : null}
       {st && st.available && !st.configured ? <div className="notice">还没有配置大模型密钥（DEEPSEEK_API_KEY）。</div> : null}
       {done ? (
