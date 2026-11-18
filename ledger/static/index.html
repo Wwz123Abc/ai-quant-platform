@@ -1133,6 +1133,20 @@ TAL|好未来|TAL Education
     return '<td class="sym">' + (pre || "") + esc(sym) + (isHK(sym) ? '<span class="mk">港股</span>' : "") + (nm ? '<span class="nm">' + esc(nm) + "</span>" : "") + "</td>";
   }
 
+  // A line coloured by where it is heading: each stretch that rises is green, each that falls is red (flat stretches keep the colour before them).
+  // xs/ys are screen points, vs the values behind them; returns [{ d, up }] runs, one path per run of the same direction.
+  function directionRuns(xs, ys, vs) {
+    const runs = [];
+    let cur = null, up = true;
+    for (let i = 1; i < vs.length; i += 1) {
+      if (vs[i] > vs[i - 1]) up = true; else if (vs[i] < vs[i - 1]) up = false;
+      if (!cur || cur.up !== up) { cur = { up, d: "M" + xs[i - 1].toFixed(1) + "," + ys[i - 1].toFixed(1) }; runs.push(cur); }
+      cur.d += "L" + xs[i].toFixed(1) + "," + ys[i].toFixed(1);
+    }
+    return runs;
+  }
+  const headingUp = (vs) => { for (let i = vs.length - 1; i > 0; i -= 1) { if (vs[i] !== vs[i - 1]) return vs[i] > vs[i - 1]; } return true; };
+
   // ---------- asset mix (share of total assets) ----------
   const CLASS_NAME = { stk: "股票" };
   const SHADES = [1, 0.7, 0.5, 0.36, 0.26];
@@ -1595,32 +1609,26 @@ TAL|好未来|TAL Education
       prevX = x(i);
     });
 
-    // Line and area, green above zero and red below
+    // The line is green where the profit rises and red where it falls; the fill under it is only a neutral wash that fades to the zero line.
     const y0 = y(0);
     const defs = el("defs", {}, svg);
-    el("rect", { x: 0, y: 0, width: W, height: y0 }, el("clipPath", { id: "pnlUp" }, defs));
-    el("rect", { x: 0, y: y0, width: W, height: Math.max(0, PH - y0) }, el("clipPath", { id: "pnlDn" }, defs));
-    const pts = rows.map((r, i) => x(i).toFixed(1) + "," + y(vs[i]).toFixed(1));
-    const lineD = "M" + pts.join("L");
+    const xsP = rows.map((r, i) => x(i)), ysP = vs.map((v) => y(v));
+    const pts = xsP.map((px, i) => px.toFixed(1) + "," + ysP[i].toFixed(1));
     const areaD = "M" + x(0).toFixed(1) + "," + y0.toFixed(1) + "L" + pts.join("L") + "L" + x(rows.length - 1).toFixed(1) + "," + y0.toFixed(1) + "Z";
-    // The fill fades out towards the zero line, so it is strongest where the profit is furthest from zero.
-    for (const [id, color, ya, yb] of [["pnlGU", "var(--up)", y(hi), y0], ["pnlGD", "var(--down)", y(lo), y0]]) {
-      const gr = el("linearGradient", { id, gradientUnits: "userSpaceOnUse", x1: 0, x2: 0, y1: ya, y2: yb }, defs);
-      el("stop", { offset: "0", style: "stop-color: " + color + "; stop-opacity: .34" }, gr);
-      el("stop", { offset: "1", style: "stop-color: " + color + "; stop-opacity: .03" }, gr);
-    }
-    for (const [clip, color, grad] of [["pnlUp", "var(--up)", "pnlGU"], ["pnlDn", "var(--down)", "pnlGD"]]) {
-      const g = el("g", { "clip-path": "url(#" + clip + ")" }, svg);
-      el("path", { d: areaD, style: "fill: url(#" + grad + ")" }, g);
-      el("path", { d: lineD, style: "fill: none; stroke: " + color + "; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round" }, g);
+    const gr = el("linearGradient", { id: "pnlWash", gradientUnits: "userSpaceOnUse", x1: 0, x2: 0, y1: y(vs.reduce((m, v) => (Math.abs(v) > Math.abs(m) ? v : m), 0)), y2: y0 }, defs);
+    el("stop", { offset: "0", style: "stop-color: var(--muted); stop-opacity: .22" }, gr);
+    el("stop", { offset: "1", style: "stop-color: var(--muted); stop-opacity: .03" }, gr);
+    el("path", { d: areaD, style: "fill: url(#pnlWash)" }, svg);
+    for (const run of directionRuns(xsP, ysP, vs)) {
+      el("path", { d: run.d, style: "fill: none; stroke: " + (run.up ? "var(--up)" : "var(--down)") + "; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round" }, svg);
     }
     // Each trading day gets a small point when there is room for it
-    if (stepX >= 9) rows.forEach((r, i) => el("circle", { cx: x(i), cy: y(vs[i]), r: 1.8, style: "fill: " + (vs[i] >= 0 ? "var(--up)" : "var(--down)") }, svg));
+    if (stepX >= 9) rows.forEach((r, i) => el("circle", { cx: x(i), cy: y(vs[i]), r: 1.8, style: "fill: " + (i === 0 || vs[i] >= vs[i - 1] ? "var(--up)" : "var(--down)") }, svg));
 
     // Highest and lowest points
     const note = (i, above) => {
       const xi = x(i), anchor = xi < L + 40 ? "start" : xi > R - 40 ? "end" : "middle";
-      el("circle", { cx: xi, cy: y(vs[i]), r: 3.2, style: "fill: var(--surface); stroke-width: 1.5; stroke: " + (vs[i] >= 0 ? "var(--up)" : "var(--down)") }, svg);
+      el("circle", { cx: xi, cy: y(vs[i]), r: 3.2, style: "fill: var(--surface); stroke-width: 1.5; stroke: var(--muted)" }, svg);
       const t = el("text", { class: "pnl-note " + tone(vs[i]), x: xi, y: y(vs[i]) + (above ? -8 : 15), "text-anchor": anchor, style: "fill: currentColor" }, svg);
       t.textContent = (above ? "最高 " : "最低 ") + pnlFmt(vs[i]);
     };
@@ -1631,8 +1639,8 @@ TAL|好未来|TAL Education
       if (vLo !== rows.length - 1 && vs[vLo] < -0.004) note(vLo, false);
     }
     el("circle", { cx: x(rows.length - 1), cy: y(vs[vs.length - 1]), r: 4, style: last.live
-      ? "fill: var(--surface); stroke-width: 2; stroke: " + (vs[vs.length - 1] >= 0 ? "var(--up)" : "var(--down)")
-      : "fill: " + (vs[vs.length - 1] >= 0 ? "var(--up)" : "var(--down)") }, svg);
+      ? "fill: var(--surface); stroke-width: 2; stroke: " + (headingUp(vs) ? "var(--up)" : "var(--down)")
+      : "fill: " + (headingUp(vs) ? "var(--up)" : "var(--down)") }, svg);
 
     // Buy, sell, dividend and split markers in the strip between the main plot and the bars
     rows.forEach((r, i) => {
@@ -1949,7 +1957,7 @@ TAL|好未来|TAL Education
     const X = (t) => L + ((t - d.x0) / (d.x1 - d.x0)) * w, Y = (v) => T + (1 - (v - (d.base - dev)) / (2 * dev)) * h;
     // Green above the previous close, red below it, for a stock and the portfolio alike, so the colour always agrees with the day's change
     // printed beside the chart. Your average cost is only drawn as its own line (and said in the note).
-    const ref = d.base, last = d.v[d.v.length - 1], up = last >= ref, color = up ? "var(--up)" : "var(--down)";
+    const ref = d.base, last = d.v[d.v.length - 1], up = headingUp(d.v), color = up ? "var(--up)" : "var(--down)";
     const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", "0 0 " + W + " " + H);
     svg.setAttribute("role", "img");
@@ -1957,21 +1965,17 @@ TAL|好未来|TAL Education
     const add = (name, attrs, text) => { const n = document.createElementNS(NS, name); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text != null) n.textContent = text; svg.appendChild(n); return n; };
     const fmt = (v) => (d.money ? money(v) : cur(d.ccy) + nf2.format(v));
     const pts = d.t.map((t, i) => X(t).toFixed(1) + "," + Y(d.v[i]).toFixed(1));
-    // The line is green above the previous close and red below it; the fill fades towards that line.
+    // The line is green where the price (or the portfolio's value) rises and red where it falls; the fill is a neutral wash that fades towards the previous-close line.
     const yb = Math.min(T + h, Math.max(T, Y(ref))), ybase = Y(d.base), poly = X(d.t[0]).toFixed(1) + "," + yb.toFixed(1) + " " + pts.join(" ") + " " + X(d.t[d.t.length - 1]).toFixed(1) + "," + yb.toFixed(1);
     const defs = add("defs", {});
     const part = (parent, name, attrs) => { const n = document.createElementNS(NS, name); for (const k in attrs) n.setAttribute(k, attrs[k]); parent.appendChild(n); return n; };
-    for (const [id, col, ya] of [["tlGU", "var(--up)", T], ["tlGD", "var(--down)", T + h]]) {
-      const g = part(defs, "linearGradient", { id, gradientUnits: "userSpaceOnUse", x1: 0, x2: 0, y1: ya, y2: yb });
-      part(g, "stop", { offset: "0", style: "stop-color: " + col + "; stop-opacity: .30" });
-      part(g, "stop", { offset: "1", style: "stop-color: " + col + "; stop-opacity: .03" });
-    }
-    part(part(defs, "clipPath", { id: "tlCU" }), "rect", { x: 0, y: 0, width: W, height: yb });
-    part(part(defs, "clipPath", { id: "tlCD" }), "rect", { x: 0, y: yb, width: W, height: Math.max(0, H - yb) });
-    for (const [clip, col, grad] of [["tlCU", "var(--up)", "tlGU"], ["tlCD", "var(--down)", "tlGD"]]) {
-      const g = add("g", { "clip-path": "url(#" + clip + ")" });
-      part(g, "polygon", { points: poly, style: "fill: url(#" + grad + ")" });
-      part(g, "polyline", { points: pts.join(" "), fill: "none", stroke: col, "stroke-width": "1.6", "stroke-linejoin": "round" });
+    const far = d.v.reduce((m, v) => (Math.abs(v - ref) > Math.abs(m - ref) ? v : m), ref);
+    const g0 = part(defs, "linearGradient", { id: "tlWash", gradientUnits: "userSpaceOnUse", x1: 0, x2: 0, y1: Y(far), y2: yb });
+    part(g0, "stop", { offset: "0", style: "stop-color: var(--muted); stop-opacity: .22" });
+    part(g0, "stop", { offset: "1", style: "stop-color: var(--muted); stop-opacity: .03" });
+    add("polygon", { points: poly, style: "fill: url(#tlWash)" });
+    for (const run of directionRuns(d.t.map((t) => X(t)), d.v.map((v) => Y(v)), d.v)) {
+      add("path", { d: run.d, fill: "none", stroke: run.up ? "var(--up)" : "var(--down)", "stroke-width": "1.6", "stroke-linejoin": "round", "stroke-linecap": "round" });
     }
     add("line", { x1: L, x2: L + w, y1: ybase, y2: ybase, stroke: "var(--muted)", "stroke-dasharray": "4 4", "stroke-width": "1", opacity: "0.7" });
     // Your average cost (single stock only), when it falls inside the range the day covers; otherwise the note below says how far away it is.
@@ -1987,7 +1991,7 @@ TAL|好未来|TAL Education
       for (const [i, word, above] of [[iHi, "高 ", true], [iLo, "低 ", false]]) {
         if (i === d.v.length - 1 || i === 0) continue;
         const xi = X(d.t[i]);
-        add("circle", { cx: xi, cy: Y(d.v[i]), r: "2.6", fill: "var(--surface)", stroke: d.v[i] >= ref ? "var(--up)" : "var(--down)", "stroke-width": "1.4" });
+        add("circle", { cx: xi, cy: Y(d.v[i]), r: "2.6", fill: "var(--surface)", stroke: "var(--muted)", "stroke-width": "1.4" });
         add("text", { x: xi, y: Y(d.v[i]) + (above ? -6 : 13), "font-size": "10", fill: "var(--muted)", "text-anchor": xi < L + 36 ? "start" : xi > L + w - 36 ? "end" : "middle" }, word + fmt(d.v[i]));
       }
     }
