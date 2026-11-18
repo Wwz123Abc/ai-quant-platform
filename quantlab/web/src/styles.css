@@ -686,3 +686,29 @@ ul.todo li.warn-item {
   margin-left: 8px;
   font-weight: 400;
 }
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+.chip {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.chip:hover {
+  background: var(--accent-soft);
+}
+tr.pick {
+  cursor: pointer;
+}
+tr.pick:hover,
+tr.pick:focus-visible {
+  background: var(--wash);
+}

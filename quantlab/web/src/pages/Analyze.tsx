@@ -5,6 +5,7 @@ import { type Analysis, api } from "../api/client";
 import { ErrorBox, Field, PageHead, Signed, Stat } from "../components/ui";
 import { big, money, num, pct, pctPlain } from "../lib/format";
 import AiPanel from "./AiPanel";
+import AnalyzeHome, { loadRecent, rememberRecent } from "./AnalyzeHome";
 
 type Fit = NonNullable<Analysis["portfolio"]>;
 type Tab = "overview" | "ai" | "levels" | "ma";
@@ -84,6 +85,7 @@ export default function Analyze() {
   const [symbol, setSymbol] = useState(fromLink);
   const [tab, setTab] = useState<Tab>("overview");
   const [aiLabel, setAiLabel] = useState("");
+  const [recent, setRecent] = useState<string[]>(loadRecent);
   const run = useMutation({
     mutationFn: (sym: string) => api<Analysis>(`/api/analyze/${encodeURIComponent(sym)}`),
   });
@@ -93,16 +95,29 @@ export default function Analyze() {
     if (fromLink && started.current !== fromLink) {
       started.current = fromLink;
       setSymbol(fromLink);
+      setRecent(rememberRecent(fromLink));
       run.mutate(fromLink);
     }
   }, [fromLink]); // eslint-disable-line react-hooks/exhaustive-deps
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    const sym = symbol.trim();
-    started.current = sym.toUpperCase();
-    setParams(sym ? { symbol: sym.toUpperCase() } : {}, { replace: true });
+  function go(raw: string) {
+    const sym = raw.trim().toUpperCase();
+    if (!sym) return;
+    started.current = sym;
+    setSymbol(sym);
+    setParams({ symbol: sym }, { replace: true });
+    setRecent(rememberRecent(sym));
     setTab("overview");
     run.mutate(sym);
+  }
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    go(symbol);
+  }
+  function home() {
+    started.current = "";
+    run.reset();
+    setSymbol("");
+    setParams({}, { replace: true });
   }
   const r = run.data;
   const tabs: [Tab, string][] = [["overview", "概览"], ["ai", "AI 研报" + (aiLabel ? `（${aiLabel}）` : "")], ["levels", "关键价位"], ["ma", "均线规则"]];
@@ -113,9 +128,11 @@ export default function Analyze() {
         <form className="params" onSubmit={submit}>
           <Field label="代码"><input value={symbol} onChange={(e) => setSymbol(e.target.value)} required maxLength={10} placeholder="例如 NVDA" /></Field>
           <button className="primary" type="submit" disabled={run.isPending}>{run.isPending ? "分析中…" : "分析"}</button>
+          {r ? <button type="button" onClick={home}>回到持仓一览</button> : null}
         </form>
         <ErrorBox error={run.error} />
       </div>
+      {!r && !run.isPending ? <AnalyzeHome recent={recent} onPick={go} /> : null}
       {r ? (
         <>
           <div className={"verdict " + (r.allowed ? "notice" : r.portfolio ? "error" : "notice")} role="status">
