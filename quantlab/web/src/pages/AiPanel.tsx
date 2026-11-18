@@ -57,12 +57,17 @@ export default function AiPanel({ symbol, closeDate }: { symbol: string; closeDa
       {st && st.available && !st.configured ? <div className="notice">还没有配置大模型密钥（DEEPSEEK_API_KEY）。</div> : null}
       {done ? (
         <div className="stats">
-          <Stat k="最近一次评级" v={done.rating ? RATING[done.rating] ?? done.rating : "—"} s={`${done.trade_date} 收盘后 · ${yuan(done.cost_cny)}`} />
+          <Stat k={pending ? "上一份的评级（旧）" : "最近一次评级"} v={done.rating ? RATING[done.rating] ?? done.rating : "—"} s={`${done.trade_date} 收盘后 · ${yuan(done.cost_cny)}`} />
           <Stat k="来源" v={{ manual: "手动", schedule: "每周任务", cli: "命令行" }[done.source] ?? done.source}
             s={<Link to={`/ai/runs/${done.id}`}>打开完整报告 #{done.id}</Link>} />
         </div>
       ) : runs.isSuccess && !pending ? <p className="empty">这只股票还没有 AI 研报。</p> : null}
-      {pending ? <div className="notice" role="status">#{pending.id} {STATUS[pending.status]}，通常几分钟，完成后这里自动显示。</div> : null}
+      {pending ? (
+        <div className="notice" role="status">
+          新的一份 #{pending.id} {STATUS[pending.status]}，通常几分钟，完成后这里自动换成新的。
+          {done ? `下面折叠着的是上一份（${done.trade_date} 收盘后，#${done.id}），已经过时，只在新的出来之前留作参考。` : ""}
+        </div>
+      ) : null}
       {failed ? <div className="error">上一次分析失败：{failed.error ?? "没有说明原因"}（失败的不收费）</div> : null}
       <div style={{ margin: "10px 0" }}>
         <button onClick={() => create.mutate()} disabled={blocked}>
@@ -70,7 +75,12 @@ export default function AiPanel({ symbol, closeDate }: { symbol: string; closeDa
         </button>
         <ErrorBox error={create.error ?? runs.error ?? detail.error} />
       </div>
-      {run ? <AiReport run={run} /> : null}
+      {run && pending ? (
+        <details className="report-section">
+          <summary>上一份报告（{run.trade_date} 收盘后，已过时）</summary>
+          <AiReport run={run} />
+        </details>
+      ) : run ? <AiReport run={run} /> : null}
       <p className="hint">报告由 AI 生成，可能有事实错误，只作研究参考，不构成投资建议。每月 ¥100 预算的上限照旧。</p>
     </div>
   );
