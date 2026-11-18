@@ -4,7 +4,6 @@ import { Link, useSearchParams } from "react-router-dom";
 import { type Analysis, api } from "../api/client";
 import { ErrorBox, Field, PageHead, Signed, Stat } from "../components/ui";
 import { big, money, num, pct, pctPlain } from "../lib/format";
-import { AiOverview } from "./Ai";
 import AiPanel from "./AiPanel";
 
 type Fit = NonNullable<Analysis["portfolio"]>;
@@ -69,7 +68,7 @@ export default function Analyze() {
             {r.checks.map((c) => <div key={c.rule}>{c.ok ? "✓" : "✗"} {c.rule}：{c.text}</div>)}
             {!r.portfolio ? <div>到“<Link to="/rules">持仓规则</Link>”同步账本后，这里会按你的规则判断。</div> : null}
           </div>
-          <AiPanel symbol={r.symbol} closeDate={r.technical.date ?? null} />
+          <AiPanel key={`${r.symbol}-${run.submittedAt}`} symbol={r.symbol} closeDate={r.technical.date ?? null} />
           {r.levels ? (
             <div className="card">
               <h2>关键价位（{r.levels.date} 收盘 {num(r.levels.close)}，{r.levels.source}）</h2>
@@ -172,10 +171,7 @@ export default function Analyze() {
           <p className="hint">{r.disclaimer}</p>
         </>
       ) : null}
-      <details className="report-section" style={{ marginTop: 18 }}>
-        <summary>AI 研报记录和每周任务</summary>
-        <AiOverview />
-      </details>
+
     </>
   );
 }
