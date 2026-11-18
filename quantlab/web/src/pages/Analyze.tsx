@@ -26,9 +26,8 @@ export default function Analyze() {
   const [params, setParams] = useSearchParams();
   const fromLink = (params.get("symbol") ?? "").trim().toUpperCase();
   const [symbol, setSymbol] = useState(fromLink);
-  const [amount, setAmount] = useState("");
   const run = useMutation({
-    mutationFn: (sym: string) => api<Analysis>(`/api/analyze/${encodeURIComponent(sym)}${amount ? `?amount=${Number(amount)}` : ""}`),
+    mutationFn: (sym: string) => api<Analysis>(`/api/analyze/${encodeURIComponent(sym)}`),
   });
   // a link such as ?symbol=NVDA (from the report list or a report page) runs the analysis straight away
   const started = useRef("");
@@ -56,7 +55,6 @@ export default function Analyze() {
       <div className="card">
         <form className="params" onSubmit={submit}>
           <Field label="代码"><input value={symbol} onChange={(e) => setSymbol(e.target.value)} required maxLength={10} placeholder="例如 NVDA" /></Field>
-          <Field label="打算买多少（$，可不填）"><input type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="默认：规则允许的最大金额" /></Field>
           <button className="primary" type="submit" disabled={run.isPending}>{run.isPending ? "分析中…" : "分析"}</button>
         </form>
         <ErrorBox error={run.error} />
