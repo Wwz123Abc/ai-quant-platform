@@ -15,7 +15,6 @@ SNAP = {
         {"date": "2026-09-15", "side": "buy", "symbol": "BBB", "shares": 4, "price": 50, "fees": 0, "currency": "USD"},
         {"date": "2026-09-01", "side": "buy", "symbol": "SGOV", "shares": 10, "price": 100, "fees": 0, "currency": "USD"},   # the cash: 1000
     ],
-    "fixed": [],
 }
 PRICES = {"AAA": 150.0, "BBB": 60.0, "SGOV": 100.0}
 POL = policy.validate({"targets": {"AAA": 0.25}, "uncapped": ["BBB"], "cash_reserve": 0.10})
@@ -23,7 +22,7 @@ POL = policy.validate({"targets": {"AAA": 0.25}, "uncapped": ["BBB"], "cash_rese
 
 @pytest.fixture
 def val():
-    return review.valuation(SNAP, PRICES, "2026-10-20")
+    return review.valuation(SNAP, PRICES)
 
 
 def test_facts_describe_the_position_and_what_the_rules_still_allow(val):
@@ -40,12 +39,12 @@ def test_facts_describe_the_position_and_what_the_rules_still_allow(val):
 
 
 def test_holdings_without_a_price_are_called_out_not_silently_dropped():
-    v = review.valuation(SNAP, {"AAA": 150.0, "SGOV": 100.0}, "2026-10-20")          # BBB has no price
+    v = review.valuation(SNAP, {"AAA": 150.0, "SGOV": 100.0})          # BBB has no price
     f = acct.facts("AAA", v, POL)
     assert f["unpriced"] == ["BBB"]
     assert "no price could be found for BBB" in acct.render(f) and "overstated" in acct.render(f)
     assert "BBB 没取到价格" in personal.holding_line(f)
-    assert acct.facts("AAA", review.valuation(SNAP, PRICES, "2026-10-20"), POL)["unpriced"] == []
+    assert acct.facts("AAA", review.valuation(SNAP, PRICES), POL)["unpriced"] == []
 
 
 def test_the_block_for_the_agents_says_what_is_held_and_the_rules(val):

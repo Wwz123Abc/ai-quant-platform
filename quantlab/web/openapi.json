@@ -3,7 +3,7 @@
   "info": {
     "title": "QuantLab API",
     "description": "回测、参数扫描、每日信号和模拟盘。除 /api/health 外，所有接口都需要 `Authorization: Bearer <令牌>`。",
-    "version": "0.17.1"
+    "version": "0.21.0"
   },
   "paths": {
     "/api/health": {
@@ -3091,67 +3091,6 @@
         ],
         "title": "Fill"
       },
-      "FixedItem": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "bond",
-              "deposit"
-            ],
-            "title": "Kind"
-          },
-          "currency": {
-            "type": "string",
-            "title": "Currency"
-          },
-          "maturity": {
-            "type": "string",
-            "title": "Maturity"
-          },
-          "started": {
-            "type": "boolean",
-            "title": "Started"
-          },
-          "matured": {
-            "type": "boolean",
-            "title": "Matured"
-          },
-          "days_left": {
-            "type": "integer",
-            "title": "Days Left",
-            "description": "距到期的天数，已到期是负数"
-          },
-          "value": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Value",
-            "description": "按账本的算法折成美元的价值：持有到期、含应计利息；未开始是 null，已到期是 0"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "kind",
-          "currency",
-          "maturity",
-          "started",
-          "matured",
-          "days_left",
-          "value"
-        ],
-        "title": "FixedItem"
-      },
       "Fundamentals": {
         "properties": {
           "revenue_ttm": {
@@ -6026,17 +5965,6 @@
             "type": "number",
             "title": "Investable"
           },
-          "fixed": {
-            "type": "number",
-            "title": "Fixed"
-          },
-          "fixed_items": {
-            "items": {
-              "$ref": "#/components/schemas/FixedItem"
-            },
-            "type": "array",
-            "title": "Fixed Items"
-          },
           "total": {
             "type": "number",
             "title": "Total"
@@ -6059,7 +5987,6 @@
           "cash",
           "stocks",
           "investable",
-          "fixed",
           "total",
           "cash_weight"
         ],

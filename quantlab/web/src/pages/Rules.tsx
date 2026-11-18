@@ -267,7 +267,7 @@ export function PolicyForm({ initial, investable }: { initial: HoldingsPolicy; i
   return (
     <div className="card">
       <h2>规则设置</h2>
-      <p className="hint">占比都按“可投资资金”（所有股票，含 SGOV；国债和定存持有到期，不参与）算。账本不记现金，SGOV 就是你的现金。保存后点上面的“同步账本并检查”，异常和建议订单就按新规则重算。</p>
+      <p className="hint">占比都按“可投资资金”（所有股票，含 SGOV）算。账本不记现金，SGOV 就是你的现金。保存后点上面的“同步账本并检查”，异常和建议订单就按新规则重算。</p>
       <h3 className="rule-group">固定规则（不能改）</h3>
       <div className="rule">
         <div className="rule-in"><div className="rule-name">单只上限<small>position cap</small></div><b className="fixed">{pctPlain(MAX_POSITION, 0)}</b></div>

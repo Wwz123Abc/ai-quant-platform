@@ -40,24 +40,11 @@ class HoldingPosition(BaseModel):
     weight: float | None
 
 
-class FixedItem(BaseModel):
-    name: str
-    kind: Literal["bond", "deposit"]
-    currency: str
-    maturity: str
-    started: bool
-    matured: bool
-    days_left: int = Field(description="距到期的天数，已到期是负数")
-    value: float | None = Field(description="按账本的算法折成美元的价值：持有到期、含应计利息；未开始是 null，已到期是 0")
-
-
 class Valuation(BaseModel):
     positions: list[HoldingPosition]
     cash: float
     stocks: float
     investable: float
-    fixed: float
-    fixed_items: list[FixedItem] = Field(default_factory=list)
     total: float
     cash_weight: float | None
 

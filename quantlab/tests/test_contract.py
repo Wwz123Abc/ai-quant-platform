@@ -21,17 +21,6 @@ def test_positions_from_what_the_ledger_hands_out(case):
             assert got[sym]["shares"] == pytest.approx(want["shares"]) and got[sym]["cost"] == pytest.approx(want["cost"])
 
 
-@pytest.mark.parametrize("case", CONTRACT["fixed"], ids=lambda c: c["name"])
-def test_treasuries_and_deposits(case):
-    item = ledger.fixed_items({"fixed": [case["item"]]})[0]
-    for day, want in zip(case["dates"], case["expected"], strict=True):
-        got = ledger.fixed_on(item, day)
-        if want is None:
-            assert got is None, day
-        else:
-            assert got["value"] == pytest.approx(want["value"]) and got["matured"] == want["matured"], day
-
-
 @pytest.mark.parametrize("case", CONTRACT["cross_check"], ids=lambda c: c["name"])
 def test_cross_check(case):
     assert price_check.cross_check(case["tencent"], case["other"], case["today"], "新浪财经") == case["expected"]

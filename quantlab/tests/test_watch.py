@@ -8,7 +8,7 @@ from quantlab.holdings import ledger, review
 from quantlab.scheduler import WATCH_EVERY, Scheduler
 
 TRADE = {"date": "2026-11-06", "side": "buy", "symbol": "BAC", "shares": 1, "price": 50, "fees": 0, "currency": "USD"}
-SNAP = {"account": "me", "generated": "2026-11-06T00:00:00Z", "trades": [TRADE], "cash": [], "fixed": []}
+SNAP = {"account": "me", "generated": "2026-11-06T00:00:00Z", "trades": [TRADE], "cash": []}
 
 
 def test_the_fingerprint_follows_the_records_not_the_time_they_were_read():

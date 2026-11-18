@@ -16,9 +16,6 @@ SNAP = {
         {"date": "2026-09-15", "side": "buy", "symbol": "BBB", "shares": 4, "price": 50, "fees": 0, "currency": "USD"},
         {"date": "2026-09-01", "side": "buy", "symbol": "SGOV", "shares": 10, "price": 100, "fees": 0, "currency": "USD"},   # the cash: 1000
     ],
-    "fixed": [{"kind": "deposit", "principal": 2000, "interest": 40, "start": "2026-07-01", "maturity": "2027-07-01", "currency": "USD"},
-              {"kind": "bond", "face": 1000, "price": 98, "coupon": 4, "freq": 2, "settle": "2026-01-01", "maturity": "2027-01-01",
-               "accruedPaid": 0, "currency": "USD"}],
 }
 def with_cash(snap, amount):
     """The ledger keeps no cash: the owner's cash is SGOV (100 a share). A copy of snap holding exactly `amount` of it."""
@@ -29,10 +26,6 @@ def with_cash(snap, amount):
 
 
 SG = {"SGOV": 100.0}
-
-
-DAY = "2026-07-01"   # the deposit starts; the bond is on a coupon date, its clean price halfway to par
-FIXED = 2000 + 980   # carried at cost: the deposit at its principal, the bond at its clean price (no accrual)
 
 
 def bars(level, n=300, seed=0, end="2026-10-16"):
@@ -53,14 +46,14 @@ def test_positions_average_cost():
     a = pos["AAA"]
     assert a["shares"] == 15 and a["avg_cost"] == pytest.approx((1000 + 1 + 1200) / 20)  # selling keeps the average cost
     assert pos["BBB"]["shares"] == 4
-    assert pos["SGOV"]["shares"] == 10 and ledger.fixed_usd(SNAP, DAY) == pytest.approx(FIXED)
+    assert pos["SGOV"]["shares"] == 10
 
 
 def test_valuation():
-    v = review.valuation(SNAP, {"AAA": 150.0, "BBB": 25.0, **SG}, DAY)
+    v = review.valuation(SNAP, {"AAA": 150.0, "BBB": 25.0, **SG})
     assert v["stocks"] == 15 * 150 + 4 * 25 and v["investable"] == 2350 + 1000
     w = {p["symbol"]: p["weight"] for p in v["positions"]}
-    assert w["AAA"] == pytest.approx(2250 / 3350) and v["total"] == pytest.approx(3350 + FIXED)
+    assert w["AAA"] == pytest.approx(2250 / 3350) and v["total"] == pytest.approx(3350)
 
 
 def test_policy_validation():
@@ -246,27 +239,6 @@ def test_api(monkeypatch):
     assert j["fundamentals"] is None and j["fundamentals_note"] == "ETF 没有公司财报"
 
 
-def test_fixed_income_by_the_ledgers_rules():
-    status = {f["kind"]: f for f in ledger.fixed_status(SNAP, "2026-12-25")}
-    assert status["bond"]["days_left"] == 7 and not status["bond"]["matured"]
-    after = {f["kind"]: f for f in ledger.fixed_status(SNAP, "2027-01-05")}
-    assert after["bond"]["matured"] and after["bond"]["value"] == 0      # back in savings: no longer counted
-    assert ledger.fixed_usd(SNAP, "2026-06-30") == pytest.approx(980)  # the deposit has not started; the bond is carried at cost
-    broken = {**SNAP, "fixed": [{"kind": "deposit", "principal": 100},
-                                {"kind": "bond", "face": 1000, "price": 0, "settle": "2026-01-01", "maturity": "2027-01-01"}]}
-    assert ledger.fixed_items(broken) == []                               # records the ledger cannot value are left out
-    hkd = {"fixed": [{"kind": "deposit", "currency": "HKD", "principal": "7800", "interest": "0", "start": "2026-01-01", "maturity": "2027-01-01"}]}
-    assert ledger.fixed_usd(hkd, "2026-06-01") == pytest.approx(7800 / 7.8)
-
-
-def test_maturity_reminders():
-    pol = policy.validate({})
-    due = review.reminders(review.valuation(SNAP, {"AAA": 150.0, "BBB": 25.0, **SG}, "2026-12-25"), pol, load, with_fundamentals=False)
-    assert any(r["kind"] == "到期" and "还有 7 天" in r["text"] for r in due)
-    gone = review.reminders(review.valuation(SNAP, {"AAA": 150.0, "BBB": 25.0, **SG}, "2027-01-05"), pol, load, with_fundamentals=False)
-    assert any(r["kind"] == "到期" and "已到期" in r["text"] for r in gone)
-
-
 def test_price_checks_become_reminders(monkeypatch):
     from quantlab.config import get_settings
     from quantlab.core import price_check
@@ -286,8 +258,7 @@ def test_price_checks_become_reminders(monkeypatch):
 
 
 # ---- take profit: two steps, once per purchase, never for the broad ETFs
-TP_SNAP = {"account": "me", "trades": [{"date": "2026-09-10", "side": "buy", "symbol": "AAA", "shares": 10, "price": 100, "currency": "USD"}],
-           "fixed": []}
+TP_SNAP = {"account": "me", "trades": [{"date": "2026-09-10", "side": "buy", "symbol": "AAA", "shares": 10, "price": 100, "currency": "USD"}]}
 TP_SNAP = with_cash(TP_SNAP, 9000)
 
 

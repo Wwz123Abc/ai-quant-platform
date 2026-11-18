@@ -13,7 +13,7 @@ from ..holdings import ledger, policy, review
 
 def facts(symbol, val, pol):
     """What the account looks like for symbol, as a dict: held, shares, avg_cost, value, weight, gain, cap, uncapped,
-    investable, cash, stocks, fixed, reserve, room_cap, room_cash, max_buy. val is review.valuation(); pol the rules."""
+    investable, cash, stocks, reserve, room_cap, room_cash, max_buy. val is review.valuation(); pol the rules."""
     inv = val["investable"]
     pos = next((p for p in val["positions"] if p["symbol"] == symbol), None)
     held = bool(pos and pos["shares"] > 0)
@@ -24,7 +24,7 @@ def facts(symbol, val, pol):
     return {
         "symbol": symbol, "held": held, "shares": pos["shares"] if held else 0, "avg_cost": pos["avg_cost"] if held else None,
         "value": value, "weight": (value / inv) if inv > 0 else None, "gain": pos["gain"] if held else None,
-        "cap": cap, "uncapped": cap >= 1, "investable": inv, "cash": val["cash"], "stocks": val["stocks"], "fixed": val["fixed"],
+        "cap": cap, "uncapped": cap >= 1, "investable": inv, "cash": val["cash"], "stocks": val["stocks"],
         "reserve": pol["cash_reserve"], "targets": pol["targets"], "band": pol["band"], "whole": pol["whole_shares"],
         "min_trade": pol["min_trade_usd"], "room_cap": room_cap, "room_cash": room_cash, "max_buy": min(room_cap, room_cash),
         "cash_weight": (val["cash"] / inv) if inv > 0 else None,
@@ -34,9 +34,8 @@ def facts(symbol, val, pol):
 
 def render(f):
     """The account block written for the AI agents (English: their prompts are)."""
-    lines = ["Account facts for the owner of this book (all USD): investable funds $%s (stocks $%s + SGOV $%s; SGOV is their cash). Treasuries and "
-             "deposits ($%s) are held separately and are not part of this decision." % (
-                 format(f["investable"], ",.2f"), format(f["stocks"], ",.2f"), format(f["cash"], ",.2f"), format(f["fixed"], ",.2f"))]
+    lines = ["Account facts for the owner of this book (all USD): investable funds $%s (stocks $%s + SGOV $%s; SGOV is their cash)." % (
+                 format(f["investable"], ",.2f"), format(f["stocks"], ",.2f"), format(f["cash"], ",.2f"))]
     if f["unpriced"]:
         lines.append("WARNING: no price could be found for %s, so they are left out of the totals above; every percentage here is "
                      "overstated and the investable total understated by their value." % ", ".join(f["unpriced"]))

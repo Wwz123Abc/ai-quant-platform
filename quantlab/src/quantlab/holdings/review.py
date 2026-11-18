@@ -24,7 +24,6 @@ MIGRATIONS = [
     "ALTER TABLE proposals ADD COLUMN basis TEXT NOT NULL DEFAULT ''",
 ]
 CASH_LEVEL = {"Sell": "warn", "Underweight": "warn", "Buy": "info", "Overweight": "info", "Hold": "info"}
-DUE_DAYS, MATURED_DAYS = 14, 30  # remind of a Treasury or deposit this many days before and after its maturity
 
 
 def connect():
@@ -35,10 +34,9 @@ def now_iso():
     return dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
 
 
-def valuation(snapshot, prices, day=None):
+def valuation(snapshot, prices):
     """Positions at the latest prices, with weights of the investable money (every stock, SGOV included). "cash" is the value of
-    the SGOV position: the ledger keeps no cash, SGOV plays it. Treasuries and deposits
-    are valued as the ledger values them on day (default today in New York)."""
+    the SGOV position: the ledger keeps no cash, SGOV plays it."""
     pos = ledger.positions(snapshot)
     for p in pos:
         px = prices.get(p["symbol"])
@@ -50,10 +48,8 @@ def valuation(snapshot, prices, day=None):
     investable = stocks + cash
     for p in pos:
         p["weight"] = (p["value"] / investable) if p["value"] and investable > 0 else None
-    items = ledger.fixed_status(snapshot, day)
-    fixed = sum(f["value"] or 0.0 for f in items)
-    return {"positions": pos, "cash": cash, "stocks": stocks, "investable": investable, "fixed": fixed, "fixed_items": items,
-            "total": investable + fixed, "cash_weight": cash / investable if investable > 0 else None}
+    return {"positions": pos, "cash": cash, "stocks": stocks, "investable": investable,
+            "total": investable, "cash_weight": cash / investable if investable > 0 else None}
 
 
 def price_basis(sym, px, info):
@@ -169,13 +165,6 @@ def reminders(val, pol, load=None, with_fundamentals=True, info=None):
         add(policy.RESERVE, "warn", "规则", "SGOV 只占 %.1f%%，低于储备 %.0f%%" % (val["cash_weight"] * 100, pol["cash_reserve"] * 100),
             "规则：SGOV（当作现金）占可投资资金不低于 %.0f%%。数据：SGOV $%.2f ÷ 可投资资金 $%.2f（账本%s）。"
             % (pol["cash_reserve"] * 100, val["cash"], val["investable"], synced))
-    for f in val.get("fixed_items", []):
-        if f["matured"] and f["days_left"] >= -MATURED_DAYS:
-            add(f["name"], "info", "到期", "%s 已到期，不再算在国债定存里；把这笔钱买成 SGOV 记进账本，可投资资金才会算上它" % f["maturity"],
-                "数据：账本里这笔的到期日 %s；到期后 %d 天内提醒。" % (f["maturity"], MATURED_DAYS))
-        elif f["started"] and not f["matured"] and f["days_left"] <= DUE_DAYS:
-            add(f["name"], "info", "到期", "%s 到期（还有 %d 天）" % (f["maturity"], f["days_left"]),
-                "数据：账本里这笔的到期日 %s；到期前 %d 天内提醒。" % (f["maturity"], DUE_DAYS))
     for p in val["positions"]:
         sym = p["symbol"]
         if sym == policy.RESERVE:  # SGOV is the cash: no trend, rating or loss reminders for it

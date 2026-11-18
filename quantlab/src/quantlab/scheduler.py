@@ -176,7 +176,7 @@ class Scheduler:
             self.watch()
 
     def watch(self):
-        """When the ledger's trades, cash or deposits changed (a new buy, say), syncs and re-checks the holdings now instead of
+        """When the ledger's trades or cash changed (a new buy, say), syncs and re-checks the holdings now instead of
         waiting for the daily job. Looks every WATCH_EVERY; does nothing while the daily job runs (it syncs itself) or when no
         ledger key is configured. Returns the new review's id, or None."""
         now = self.clock()

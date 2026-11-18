@@ -2,8 +2,7 @@
 
 Weights are shares of the investable money: every stock held, SGOV included. The ledger keeps no cash (2026-11-10): the owner
 holds SGOV, a short-term Treasury ETF, as the cash reserve, so "cash" in these rules is the value of the SGOV position, which is
-never capped and never trimmed for profit. Treasuries and deposits are held to maturity,
-count in total assets, and are never traded."""
+never capped and never trimmed for profit."""
 import json
 import math
 

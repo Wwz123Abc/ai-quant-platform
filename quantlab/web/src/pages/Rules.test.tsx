@@ -16,7 +16,7 @@ function review(over: Partial<HoldingsReview> = {}): HoldingsReview {
   return {
     id: 7, at: "2026-11-09T00:00:00Z", synced: null, price_date: "2026-11-06", account: "a", policy: POLICY,
     valuation: {
-      positions: [pos("QQQM", 10, 100, 90, 0.4), pos("TSLA", 5, 200, 100, 0.4)], cash: 500, stocks: 2000, investable: 2500, fixed: 0, fixed_items: [], total: 2500, cash_weight: 0.2,
+      positions: [pos("QQQM", 10, 100, 90, 0.4), pos("TSLA", 5, 200, 100, 0.4)], cash: 500, stocks: 2000, investable: 2500, total: 2500, cash_weight: 0.2,
     },
     proposals: [{ id: 1, symbol: "TSLA", side: "sell", shares: 2, price: 200, value: 400, reason: "超过单只上限 25%（当前 40.0%）", basis: "", status: "pending", decided_at: null, note: null }],
     notes: [], reminders: [], price_check: [], ...over,

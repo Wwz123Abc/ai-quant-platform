@@ -887,34 +887,6 @@ export interface components {
             /** Price */
             price: number;
         };
-        /** FixedItem */
-        FixedItem: {
-            /** Name */
-            name: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "bond" | "deposit";
-            /** Currency */
-            currency: string;
-            /** Maturity */
-            maturity: string;
-            /** Started */
-            started: boolean;
-            /** Matured */
-            matured: boolean;
-            /**
-             * Days Left
-             * @description 距到期的天数，已到期是负数
-             */
-            days_left: number;
-            /**
-             * Value
-             * @description 按账本的算法折成美元的价值：持有到期、含应计利息；未开始是 null，已到期是 0
-             */
-            value: number | null;
-        };
         /** Fundamentals */
         Fundamentals: {
             /** Revenue Ttm */
@@ -1995,10 +1967,6 @@ export interface components {
             stocks: number;
             /** Investable */
             investable: number;
-            /** Fixed */
-            fixed: number;
-            /** Fixed Items */
-            fixed_items?: components["schemas"]["FixedItem"][];
             /** Total */
             total: number;
             /** Cash Weight */

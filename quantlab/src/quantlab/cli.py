@@ -506,8 +506,8 @@ def cmd_holdings_status(a):
 
 def _print_review(r):
     v = r["valuation"]
-    print("\n持仓检查 #%d（同步于 %s）· 可投资资金 %s（股票 %s + 现金 %s）· 国债定存 %s" % (
-        r["id"], r.get("synced") or "—", money(v["investable"]), money(v["stocks"]), money(v["cash"]), money(v["fixed"])))
+    print("\n持仓检查 #%d（同步于 %s）· 可投资资金 %s（股票 %s + 现金 %s）" % (
+        r["id"], r.get("synced") or "—", money(v["investable"]), money(v["stocks"]), money(v["cash"])))
     rows = [("代码", "股数", "成本", "现价", "市值", "盈亏", "占比", "目标")]
     for p in v["positions"]:
         tgt = r["policy"]["targets"].get(p["symbol"])
