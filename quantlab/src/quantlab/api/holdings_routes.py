@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
-from ..errors import NotFound
+from ..errors import InvalidInput, NotFound
 from ..holdings import analysis, ledger, policy, review
 from .security import require_token
 
@@ -263,7 +263,11 @@ def get_policy():
 
 @router.put("/holdings/policy", response_model=Policy, summary="修改你的规则")
 def put_policy(p: Policy):
-    return policy.save(p.model_dump())
+    new = policy.validate(p.model_dump())
+    funds = sorted(review.fund_symbols(new["targets"], new))
+    if funds:  # ETFs get no orders, so a target for one would never do anything
+        raise InvalidInput("%s 是 ETF，不参与买卖建议，不能设目标仓位" % "、".join(funds))
+    return policy.save(new)
 
 
 @router.post("/holdings/proposals/{pid}/approve", response_model=Proposal, summary="确认一条建议订单（你会自己去券商下单）")

@@ -283,8 +283,8 @@ export function PolicyForm({ initial, investable }: { initial: HoldingsPolicy; i
           <>涨到成本的 +{n("tp_gain_2") || 0}% 时，再卖掉当时股数的 {n("tp_sell_2") || 0}%（必须比第一档高）。例：10 股、成本 $100，涨到 ${p1.toFixed(0)} 卖 {s1} 股，涨到 ${p2.toFixed(0)} 再卖 {s2} 股，剩 {10 - s1 - s2} 股继续持有。</>)}
         <p className="hint">为什么这样设计：不预测顶部，只在大幅盈利后分批落袋，和 25% 上限互补（上限管“太集中”，止盈管“赚了不落袋”）。我们测过的均线卖出规则没有一条胜过一直持有，所以没有用“跌破某条线就清仓”这类规则。分批止盈会在大涨的股票上少赚一些，换的是把一部分利润锁住；不想要就把开关关掉。</p>
         <h3 className="rule-group">仓位和 SGOV 储备</h3>
-        {row("目标仓位", "target weight", <input className="wide" value={form.targets ?? ""} onChange={set("targets")} placeholder="例如 QQQM:40, VOO:30" />,
-          <>可不填。格式“代码:百分比”，逗号隔开；不填的股票只受上限约束。{Object.keys(parsed).length ? <> 现在合计 {(Object.values(parsed).reduce((a, b) => a + b, 0) * 100).toFixed(0)}%{Object.entries(parsed).map(([s, w]) => `，${s} ≈ ${inv > 0 ? money(w * inv) : "—"}`)}。</> : null}</>)}
+        {row("目标仓位", "target weight", <input className="wide" value={form.targets ?? ""} onChange={set("targets")} placeholder="例如 NVDA:10, ORCL:10" />,
+          <>可不填，只给个股设；ETF 不参与买卖建议，不能设目标。格式“代码:百分比”，逗号隔开；不填的股票只受上限约束。{Object.keys(parsed).length ? <> 现在合计 {(Object.values(parsed).reduce((a, b) => a + b, 0) * 100).toFixed(0)}%{Object.entries(parsed).map(([s, w]) => `，${s} ≈ ${inv > 0 ? money(w * inv) : "—"}`)}。</> : null}</>)}
         {row("再平衡区间", "rebalancing band", input("band", "个百分点"), <>只对设了目标的股票：偏离目标超过这个距离才买卖回目标，免得为小偏差反复下单。</>)}
         {row("不设上限的代码", "uncapped", <input className="wide" value={form.uncapped ?? ""} onChange={set("uncapped")} placeholder="例如 VOO, QQQM" />,
           <>宽基指数 ETF，不受 25% 上限限制，也不止盈（逗号隔开）。个股、行业或杠杆 ETF 不要放进来。</>)}

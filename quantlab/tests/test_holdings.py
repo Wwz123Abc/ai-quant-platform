@@ -28,6 +28,13 @@ def with_cash(snap, amount):
 SG = {"SGOV": 100.0}
 
 
+@pytest.fixture(autouse=True)
+def no_etfs(monkeypatch):
+    """The test symbols (AAA ...) are not looked up on Tencent, where some of them are real ETFs."""
+    from quantlab.core import cn_data
+    monkeypatch.setattr(cn_data, "is_etf", lambda s: False)
+
+
 def bars(level, n=300, seed=0, end="2026-10-16"):
     rng = np.random.default_rng(seed)
     c = level * np.exp(np.cumsum(rng.normal(0, 0.01, n)))
@@ -64,6 +71,18 @@ def test_policy_validation():
         policy.validate({"targets": {"AAA": 0.25, "BBB": 0.25, "CCC": 0.25, "DDD": 0.25}, "cash_reserve": 0.2})  # 100% > 80%
     with pytest.raises(InvalidInput):
         policy.validate({"band": 0.0})
+
+
+def test_etfs_get_no_orders_and_cannot_have_targets(monkeypatch):
+    from quantlab.core import cn_data
+    monkeypatch.setattr(cn_data, "is_etf", lambda s: s in {"AAA", "CCC"})
+    prices = {"AAA": 150.0, "BBB": 25.0, "CCC": 40.0, **SG}
+    v = review.valuation(SNAP, prices)
+    pol = policy.validate({"targets": {"CCC": 0.2}, "cash_reserve": 0.1, "min_trade_usd": 10})
+    assert review.fund_symbols({"AAA", "BBB", "CCC"}, pol) == {"AAA", "CCC"}
+    assert {p["symbol"] for p in review.proposals(v, pol, prices)[0]} == {"AAA", "CCC"}                       # without the ETF list: as before
+    props = review.proposals(v, pol, prices, funds=review.fund_symbols({"AAA", "BBB", "CCC"}, pol))[0]
+    assert props == []                                                                                          # AAA over its cap and CCC's target: both ETFs, no orders
 
 
 def test_cap_trims_and_target_buys_within_the_cash_reserve():
@@ -228,6 +247,11 @@ def test_api(monkeypatch):
     assert c.get("/api/holdings/review", headers=auth).status_code == 404
     assert c.put("/api/holdings/policy", json={"targets": {"CCC": 0.5}}, headers=auth).status_code == 400
     assert c.put("/api/holdings/policy", json={"targets": {"CCC": 0.2}, "max_position": 0.4}, headers=auth).json()["targets"] == {"CCC": 0.2}
+    from quantlab.core import cn_data
+    monkeypatch.setattr(cn_data, "is_etf", lambda s: s == "CCC")
+    r2 = c.put("/api/holdings/policy", json={"targets": {"CCC": 0.2}}, headers=auth)
+    assert r2.status_code == 400 and "ETF" in r2.text
+    monkeypatch.setattr(cn_data, "is_etf", lambda s: False)
     r = c.post("/api/holdings/review", headers=auth)
     assert r.status_code == 200, r.text
     pid = r.json()["proposals"][0]["id"]

@@ -11,7 +11,7 @@ import re
 
 from .. import storage
 from ..config import get_settings
-from ..core import data, price_check
+from ..core import cn_data, data, price_check
 from ..errors import NotFound, QuantLabError
 from . import ledger, policy, signals
 
@@ -78,11 +78,26 @@ def tp_tag(i, pol):
     return "止盈第 %d 档（+%.0f%%）" % (i, pol["tp_gain_%d" % i] * 100)
 
 
-def proposals(val, pol, prices, info=None, tp_done=None):
+def fund_symbols(syms, pol):
+    """The ETFs among syms: Tencent's quote says so; when it cannot be read, a symbol the rules leave uncapped (the broad ETFs and SGOV)
+    counts as one. ETFs do not take part in proposed orders (the owner's rule, 2026-11-20)."""
+    out = set()
+    for s in syms:
+        try:
+            etf = cn_data.is_etf(s)
+        except QuantLabError:
+            etf = s in pol["uncapped"]
+        if etf:
+            out.add(s)
+    return out
+
+
+def proposals(val, pol, prices, info=None, tp_done=None, funds=()):
     """Orders that bring the holdings within your rules. Sells first; buys never take cash below the reserve.
     Each order carries its basis: the rule, the figures it used, the data date and source. info (optional) names
     the price dates, the source, the sync time and the cross-check results. tp_done maps a symbol to the take-profit steps
-    already proposed and approved since its last purchase."""
+    already proposed and approved since its last purchase. funds are the ETFs: they never get an order, neither to rebalance
+    nor to take profit nor to trim."""
     inv = val["investable"]
     if inv <= 0:
         return [], []
@@ -90,6 +105,8 @@ def proposals(val, pol, prices, info=None, tp_done=None):
     targets, notes = pol["targets"], []
     want = {}
     for sym in set(held) | set(targets):
+        if sym in funds:
+            continue
         value = held[sym]["value"] if sym in held and held[sym]["value"] is not None else 0.0
         if sym in held and held[sym]["value"] is None:
             notes.append("%s 没有最新价格，不做调整" % sym)
@@ -268,7 +285,7 @@ def run(refresh=True, load=None, with_fundamentals=True, check=True):
     info = {"dates": _price_dates(syms, load), "synced": snap.get("synced"),
             "source": "腾讯日线" if get_settings().price_source == "cn" else "Yahoo 日线",
             "checked": {c["symbol"]: "已和第二来源核对一致" for c in checks if c["ok"]}}
-    props, notes = proposals(val, pol, prices, info, take_profit_done(snap, pol))
+    props, notes = proposals(val, pol, prices, info, take_profit_done(snap, pol), fund_symbols(syms, pol))
     rem = reminders(val, pol, load, with_fundamentals, info)
     rem += [{"symbol": c["symbol"], "level": "info" if c["ok"] is None else "warn", "kind": "核对", "text": c["text"]} for c in checks if not c["ok"]]
     review = {"at": now_iso(), "synced": snap.get("synced"), "account": snap.get("account"), "policy": pol,
