@@ -337,7 +337,7 @@ footer p { margin: 0 0 6px; }
   .cal-grid .c { min-height: 46px; padding: 3px 4px; }
   .cal-grid .c .v { font-size: 11px; }
   /* Demand deposits on phones: narrower balance boxes, so the three currencies fit with little scrolling */
-  #cash th, #cash td, #inflow th, #inflow td { padding: 10px 8px; }
+  #cash th, #cash td { padding: 10px 8px; }
   #cash input.px { width: 84px; padding: 8px 8px; }
   /* Cash on phones: name, amount and actions; the update date is dropped */
   #log { min-width: 0; }
@@ -510,7 +510,7 @@ body::before {
 
   <section aria-labelledby="mix-h">
     <div class="head-row">
-      <div class="title"><h2 id="mix-h">资产占比</h2><details class="help"><summary aria-label="资产占比怎么算">?</summary><div class="help-body"><p>按总资产计算：每只股票（包括 SGOV）各占总资产的多少。股票按股票表格里的现价，港股按当前汇率折成美元。</p><p>银行活期余额（人民币、港元、美元）记在“活期存款”里，只用来核对账，不计入总资产、占比和盈亏。</p><p>同一类用同一种颜色：蓝色是股票。表格最后一行是各类合计。</p><p>现资产 = 现在所有持仓值多少钱。原始资产 = 你实际投进去、还没拿回来的钱：买股票花的钱（含费用）减去卖出拿回的钱和收到的分红利息。两者之差就是总盈亏，和收益走势的累计收益一致。</p><p>总盈亏 = 现资产 − 原始资产，就是你现在的钱比实际投进去的钱多或少多少（里面已经包含浮动盈亏、已实现盈亏、分红利息）。旁边的百分比 = 总盈亏 ÷ 在投的钱（股票成本），和“收益走势”里的收益率是同一个数。</p><p>SGOV 和别的股票一样：按现价算市值和涨跌，计入股票的只数和占比。</p><p>某只股票赚了钱卖掉、又把钱拿去买新股票时：卖出赚的部分记在“已实现”里，留在总盈亏中；拿去再买的钱，在原始资产里按“买入花的钱减去卖出拿回的钱”冲抵，不会算成新投入，也不会让盈亏重复或丢失。</p></div></details></div>
+      <div class="title"><h2 id="mix-h">资产占比</h2><details class="help"><summary aria-label="资产占比怎么算">?</summary><div class="help-body"><p>按总资产计算：每只股票（包括 SGOV）各占总资产的多少。股票按股票表格里的现价，港股按当前汇率折成美元。</p><p>汇丰活期美元现金记在“活期存款”里，计入现资产，但不计入这里的占比。</p><p>同一类用同一种颜色：蓝色是股票。表格最后一行是各类合计。</p><p>本金 = 你累计投进来的钱（固定，以后不再增加）。现资产 = 股票现在的市值 + 汇丰活期美元现金。现资产 − 本金 就是总盈亏，里面已经包含浮动盈亏、已实现盈亏和分红利息，和收益走势的累计收益一致；旁边的百分比 = 总盈亏 ÷ 在投的钱（股票成本），和“收益走势”里的收益率是同一个数。</p><p>SGOV 和别的股票一样：按现价算市值和涨跌，计入股票的只数和占比。</p><p>某只股票赚了钱卖掉、又把钱拿去买新股票时：卖出赚的部分记在“已实现”里，留在总盈亏中；拿去再买的钱，在原始资产里按“买入花的钱减去卖出拿回的钱”冲抵，不会算成新投入，也不会让盈亏重复或丢失。</p></div></details></div>
       <p class="hint" id="mixSum"></p>
     </div>
     <dl class="pnl-stats" id="assetStats" hidden></dl>
@@ -591,19 +591,6 @@ body::before {
     </div>
   </section>
 
-  <section aria-labelledby="in-h">
-    <div class="head-row">
-      <div class="title"><h2 id="in-h">出入金明细</h2><details class="help"><summary aria-label="出入金明细怎么算">?</summary><div class="help-body"><p>每次资金进出记一笔。入金：从国内银行转到券商或海外账户，记国内转出多少人民币、到账是哪个币种和金额。出金：从海外账户转回国内，记转出的币种和金额、国内收到多少人民币。人民币一栏填国内银行实际扣（或收）的总额，含手续费；汇率 = 人民币 ÷ 外币。外币账户之间直接转（比如兴业银行美元账户转到汇丰美元账户）没有人民币，人民币留空，只记外币金额。每笔要填转账的时间（北京时间，精确到分钟）；以前没填时间的旧记录只显示日期。</p><p>汇总行：净入金 = 入金 − 出金；再把净到账的外币按现在的汇率折回人民币，和净入金比，差额就是换汇价差、手续费和汇率变动合在一起的结果。这里只是台账，不影响资产占比和盈亏。</p></div></details></div>
-      <p class="hint" id="inSum"></p>
-    </div>
-    <div class="table-wrap">
-      <table id="inflow">
-        <thead><tr><th>日期</th><th>方向</th><th class="num">人民币</th><th class="num">外币</th><th class="num">汇率（人民币／1 外币）</th><th class="num">手续费（人民币）</th><th>备注</th><th></th></tr></thead>
-        <tbody><tr><td colspan="8" class="empty">正在读取…</td></tr></tbody>
-      </table>
-    </div>
-  </section>
-
   <dialog id="entry" aria-labelledby="entry-h">
     <div class="dlg-head">
       <h2 id="entry-h">记一笔</h2>
@@ -614,7 +601,6 @@ body::before {
       <div class="seg" role="radiogroup" aria-label="记录类型">
         <input type="radio" name="ekind" id="ek-stk" value="stk" checked><label for="ek-stk">股票</label>
         <input type="radio" name="ekind" id="ek-cash" value="cash"><label for="ek-cash">活期存款</label>
-        <input type="radio" name="ekind" id="ek-in" value="inflow"><label for="ek-in">出入金</label>
       </div>
     </div>
     <form id="tradeForm" novalidate>
@@ -675,22 +661,6 @@ body::before {
       <div class="form-foot">
         <button class="btn" type="submit" id="cashSave">保存</button>
         <p id="cashMsg" class="hint">银行活期美元账户里的钱，只用来核对账。余额变了，在首页“活期存款”表里直接改。</p>
-      </div>
-    </form>
-    <form id="inForm" novalidate hidden>
-      <div class="fields">
-        <div class="field"><label for="i-dir">方向</label><select id="i-dir"><option value="in">入金：国内 → 境外</option><option value="out">出金：境外 → 国内</option></select></div>
-        <div class="field"><label for="i-date">日期</label><input id="i-date" type="date"></div>
-        <div class="field"><label for="i-time">时间（北京时间，精确到分钟）</label><input id="i-time" type="time"></div>
-        <div class="field"><label for="i-out" id="i-out-lbl">转出人民币</label><input id="i-out" type="number" inputmode="decimal" step="any" min="0"><span class="sub" id="i-out-sub">国内银行实际扣的总额，含手续费。外币账户直接转出、没有人民币的，留空。</span></div>
-        <div class="field"><label for="i-ccy" id="i-ccy-lbl">到账币种</label><select id="i-ccy"><option value="USD">美元</option><option value="HKD">港元</option></select></div>
-        <div class="field"><label for="i-amt" id="i-amt-lbl">到账金额</label><input id="i-amt" type="number" inputmode="decimal" step="any" min="0"></div>
-        <div class="field"><label for="i-fee">手续费（人民币，可不填）</label><input id="i-fee" type="number" inputmode="decimal" step="any" min="0"></div>
-        <div class="field wide"><label for="i-note">备注（可不填）</label><input id="i-note" type="text" maxlength="120" placeholder="例如：汇款编号、转到哪个账户"></div>
-      </div>
-      <div class="form-foot">
-        <button class="btn" type="submit" id="inSave">保存</button>
-        <p id="inMsg" class="hint"></p>
       </div>
     </form>
   </dialog>
@@ -1026,7 +996,7 @@ TAL|好未来|TAL Education
   const EN = Object.fromEntries(LIST.map((x) => [x.c, x.en]));
   const DEFAULT_PICKS = ["QQQM", "VOO", "AAPL", "NVDA", "TSLA", "0700", "9988", "NIO"];
 
-  const state = { checks: {}, actions: {}, dismissed: new Set(), history: {}, histReady: false, trades: [], cash: [], inflow: [], pendingCash: null, pendingIn: null, fx: 7.8, cny: 0, prices: {}, quotes: {}, updatedAt: "", source: "", ready: false, canWrite: null, pendingDelete: null };
+  const state = { checks: {}, actions: {}, dismissed: new Set(), history: {}, histReady: false, trades: [], cash: [], pendingCash: null, principal: 0, fx: 7.8, cny: 0, prices: {}, quotes: {}, updatedAt: "", source: "", ready: false, canWrite: null, pendingDelete: null };
   let db = null;
   const $ = (s) => document.querySelector(s);
 
@@ -1047,7 +1017,6 @@ TAL|好未来|TAL Education
   // ---------- dates (all YYYY-MM-DD, Hong Kong calendar) ----------
   const { dayDiff, addMonths, parseD, fmtD } = LedgerCalc;
   const weekOf = (s) => { const dt = parseD(s); dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7)); return fmtD(dt); };
-  const bjNowHM = () => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());   // Beijing time, HH:MM
   const md = (s) => { const [, m, d] = s.split("-"); return Number(m) + "/" + Number(d); };
   // "Today" is the US Eastern date: trade dates, the latest point of the profit series and the calendar all follow
   // the US market day, so a Beijing morning does not start a new day before New York has traded it.
@@ -1271,14 +1240,15 @@ TAL|好未来|TAL Education
     const unpriced = c.syms.some((s) => s.shares > 0 && !(Number(state.prices[s.symbol]) > 0));
     $("#mixSum").textContent = unpriced ? "有股票还没有价格，暂不计入；点“刷新数据”取价格。" : items.length ? "共 " + items.length + " 项" : "";
     $("#mixTotal").textContent = total > 0 ? money(total) : "—";
-    // Original assets: the money put in and not yet taken back. Current value minus it is the total profit
-    // (unrealized + realized + dividends), the same figure as the profit trend.
-    // The percentage is against the money at work (stock cost), with no demand deposits in it:
-    // the same figure as the return rate of the profit trend, so one loss never shows two percentages.
-    const as = $("#assetStats"), profit = c.unreal + c.realized + c.dividends, original = total - profit, atWork = c.cost;
+    // With a fixed principal (config.principal: all the money ever put in, no more is added) the assets are stocks + the demand USD,
+    // and 总盈亏 stays the figure of the profit trend. Without one, original assets are what the stocks cost net of what was taken back.
+    // The percentage is against the money at work (stock cost), the same as the return rate of the profit trend.
+    const as = $("#assetStats"), profit = c.unreal + c.realized + c.dividends, atWork = c.cost, principal = state.principal;
+    const cash = state.cash.reduce((t, a) => t + cashUSD(a), 0), assets = principal > 0 ? total + cash : total, original = principal > 0 ? principal : total - profit;
     as.hidden = !(total > 0);
-    as.innerHTML = total > 0 ? stat("现资产", money(total), "", "持仓现在的价值") + stat("原始资产", money(original), "", "投入的本金") +
-      stat("总盈亏", signed(profit), tone(profit), [atWork > 0 ? pct((profit / atWork) * 100) : "", "现资产 − 原始资产"].filter(Boolean).join(" · ")) : "";
+    as.innerHTML = total > 0 ? stat("现资产", money(assets), "", principal > 0 ? "股票 " + money(total) + " + 活期现金 " + money(cash) : "持仓现在的价值") +
+      stat(principal > 0 ? "本金" : "原始资产", money(original), "", principal > 0 ? "累计投入，以后不再加钱" : "投入的本金") +
+      stat("总盈亏", signed(profit), tone(profit), [atWork > 0 ? pct((profit / atWork) * 100) : "", "现资产 − " + (principal > 0 ? "本金" : "原始资产")].filter(Boolean).join(" · ")) : "";
     MIX.lay = drawDonut($("#mixChart"), items, total, "资产占比", (it) => (it.k === "stk" ? it.name : CLASS_NAME[it.k]));
     if (!MIX.lay) {
       $("#mix tbody").innerHTML = '<tr><td colspan="4" class="empty">' + (state.ready ? "还没有持仓。" : "正在读取…") + "</td></tr>";
@@ -2070,7 +2040,7 @@ TAL|好未来|TAL Education
     render();
   }
   // The HSBC account follows what was recorded after its balance was last filled in (asOf, the moment it was typed):
-  // US buys and sells (fees out) and transfers in or out. Typing a new balance moves asOf to now, so nothing is counted twice.
+  // US buys and sells (fees out) and dividends. Typing a new balance moves asOf to now, so nothing is counted twice.
   function cashWithTrades() {
     const acct = state.cash.find((a) => a.name.includes("汇丰"));
     for (const a of state.cash) {
@@ -2086,7 +2056,6 @@ TAL|好未来|TAL Education
         const gross = (Number(t.shares) || 0) * (Number(t.price) || 0), fee = Number(t.fees) || 0;
         if (t.side === "sell") adj.USD += gross - fee; else if (t.side === "buy") adj.USD -= gross + fee;
       }
-      for (const r of state.inflow) if (fresh(r) && adj[r.ccy] != null) adj[r.ccy] += r.dir === "out" ? -r.amt : r.amt;
       const sinceDay = since.slice(0, 10), today = todayUS();
       // Dividends are cash on their pay day (SGOV's come by themselves).
       for (const t of allRecords()) {
@@ -2115,7 +2084,7 @@ TAL|好未来|TAL Education
         ? '<button class="mini danger" type="button" data-cact="confirm" data-id="' + id + '">确认删除</button><button class="mini" type="button" data-cact="cancel">取消</button>'
         : '<button class="mini" type="button" data-cact="del" data-id="' + id + '">删除</button>';
       return '<tr><td class="fname">' + esc(a.name) + "</td>" + cell("USD") + "<td>" +
-        (a.date ? md(a.date) : "") + (a.auto ? '<div style="font-size:12px;color:var(--muted)">之后的买卖和转账已自动计入美元 ' + (a.auto > 0 ? "+" : "−") + money(Math.abs(a.auto)) + "</div>" : "") + '</td><td><div class="acts">' + acts + "</div></td></tr>";
+        (a.date ? md(a.date) : "") + (a.auto ? '<div style="font-size:12px;color:var(--muted)">之后的买卖已自动计入美元 ' + (a.auto > 0 ? "+" : "−") + money(Math.abs(a.auto)) + "</div>" : "") + '</td><td><div class="acts">' + acts + "</div></td></tr>";
     }).join("");
   }
   $("#cash").addEventListener("change", async (e) => {
@@ -2168,91 +2137,6 @@ TAL|好未来|TAL Education
     } catch (err) { say(errText(err), "err"); } finally { btn.disabled = false; }
   });
 
-  // ---------- transfers in (入金记录): RMB out of the domestic bank, USD or HKD arriving abroad ----------
-  function applyInflow(snap) {
-    state.inflow = snap.docs.map((doc) => {
-      const x = doc.data() || {};
-      return { id: doc.id, date: x.date, time: /^\d{2}:\d{2}$/.test(x.time || "") ? x.time : "", dir: x.dir === "out" ? "out" : "in", cny: Number(x.cny != null ? x.cny : x.cnyOut) || 0, ccy: x.currency === "HKD" ? "HKD" : "USD", amt: Number(x.amount), fee: Number(x.fee) || 0, note: x.note || "", createdAt: String(x.createdAt || "") };
-    }).filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") && r.amt > 0).sort((a, b) => { const ka = a.date + " " + (a.time || "00:00"), kb = b.date + " " + (b.time || "00:00"); return ka < kb ? 1 : ka > kb ? -1 : 0; });
-    if (state.pendingIn && !state.inflow.some((r) => r.id === state.pendingIn)) state.pendingIn = null;
-    render();
-  }
-  function renderInflow() {
-    const tb = $("#inflow tbody"), ro = !db || state.canWrite === false, list = state.inflow;
-    if (!list.length) {
-      $("#inSum").textContent = "";
-      tb.innerHTML = '<tr><td colspan="8" class="empty">' + (state.ready ? "还没有出入金记录。在“＋ 记一笔”里选“出入金”添加。" : "正在读取…") + "</td></tr>";
-      return;
-    }
-    // A transfer between two foreign-currency accounts has no RMB side (cny 0): it counts in what arrived, but not in the
-    // comparison with the RMB that went out, which only the rows that have both sides can make.
-    const sgn = (r) => (r.dir === "out" ? -1 : 1), sumOf = (rows, f) => rows.reduce((t, r) => t + f(r), 0), rate = state.cny || CNY_FALLBACK;
-    const paired = list.filter((r) => r.cny > 0), direct = list.length - paired.length;
-    const cin = sumOf(paired, (r) => (r.dir === "in" ? r.cny : 0)), cout = sumOf(paired, (r) => (r.dir === "out" ? r.cny : 0)), net = cin - cout;
-    const usdOf = (rows) => sumOf(rows, (r) => (r.ccy === "USD" ? sgn(r) * r.amt : 0)), hkdOf = (rows) => sumOf(rows, (r) => (r.ccy === "HKD" ? sgn(r) * r.amt : 0));
-    const usd = usdOf(paired), hkd = hkdOf(paired), fee = sumOf(list, (r) => r.fee);
-    const back = usd * rate + (hkd / state.fx) * rate, diff = back - net;
-    const arrived = (u, h) => [Math.abs(u) >= 0.005 ? money(u) : "", Math.abs(h) >= 0.005 ? money(h, "HKD") : ""].filter(Boolean).join(" + ") || "0";
-    $("#inSum").textContent = ["共 " + list.length + " 笔", paired.length ? "入金 " + money(cin, "CNY") : "", cout > 0 ? "出金 " + money(cout, "CNY") : "", paired.length ? "净入金 " + money(net, "CNY") : "",
-      "净到账 " + arrived(usdOf(list), hkdOf(list)),
-      paired.length ? (direct ? "有人民币金额的 " + paired.length + " 笔，" : "") + "按现在的汇率折回 " + money(back, "CNY") + "，比净入金" + (diff >= 0 ? "多 " : "少 ") + money(Math.abs(diff), "CNY") : "",
-      direct ? direct + " 笔是外币账户直转（没有人民币金额），不参与汇率比较" : "", fee > 0 ? "手续费共 " + money(fee, "CNY") : ""].filter(Boolean).join(" · ") + (state.cny || !paired.length ? "" : cnyNote());
-    tb.innerHTML = list.map((r) => {
-      const id = esc(r.id);
-      const acts = ro ? "" : state.pendingIn === r.id
-        ? '<button class="mini danger" type="button" data-iact="confirm" data-id="' + id + '">确认删除</button><button class="mini" type="button" data-iact="cancel">取消</button>'
-        : '<button class="mini" type="button" data-iact="del" data-id="' + id + '">删除</button>';
-      return "<tr><td>" + md(r.date) + (r.time ? ' <span class="cap">' + r.time + "</span>" : "") + "</td><td>" + (r.dir === "out" ? "出金" : "入金") + '</td><td class="num">' + (r.cny > 0 ? money(r.cny, "CNY") : '<span class="muted">—</span>') + '</td><td class="num">' + money(r.amt, r.ccy) + '</td><td class="num">' + (r.cny > 0 ? (r.cny / r.amt).toFixed(4) : '<span class="muted">—</span>') + '</td><td class="num">' +
-        (r.fee > 0 ? money(r.fee, "CNY") : "") + "</td><td>" + esc(r.note) + '</td><td><div class="acts">' + acts + "</div></td></tr>";
-    }).join("");
-  }
-  $("#inflow").addEventListener("click", async (e) => {
-    const b = e.target.closest("button[data-iact]");
-    if (!b) return;
-    const act = b.dataset.iact;
-    if (act === "del") { state.pendingIn = b.dataset.id; render(); return; }
-    if (act === "cancel") { state.pendingIn = null; render(); return; }
-    if (act === "confirm" && db) {
-      b.disabled = true;
-      try {
-        await db.doc("inflow/" + b.dataset.id).delete();
-        state.pendingIn = null;
-        setStatus("已删除一笔出入金记录。", "ok");
-      } catch (err) { setStatus(errText(err), "err"); render(); }
-    }
-  });
-  $("#i-dir").addEventListener("change", () => {
-    const out = $("#i-dir").value === "out";
-    $("#i-out-lbl").textContent = out ? "国内收到人民币" : "转出人民币";
-    $("#i-out-sub").textContent = out ? "国内银行实际收到的金额，已扣手续费的话填扣后的。直接收到外币的，留空。" : "国内银行实际扣的总额，含手续费。外币账户直接转出、没有人民币的，留空。";
-    $("#i-ccy-lbl").textContent = out ? "转出币种" : "到账币种";
-    $("#i-amt-lbl").textContent = out ? "转出金额" : "到账金额";
-  });
-  $("#inForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const say = (t, k) => { const el = $("#inMsg"); el.textContent = t; el.dataset.kind = k || ""; };
-    if (!db) { say("还连不上数据库，暂时不能保存。", "err"); return; }
-    const dir = $("#i-dir").value === "out" ? "out" : "in", date = $("#i-date").value, cnyRaw = $("#i-out").value.trim(), cny = cnyRaw === "" ? 0 : parseFloat(cnyRaw), amount = parseFloat($("#i-amt").value), currency = $("#i-ccy").value, feeRaw = $("#i-fee").value.trim(), fee = feeRaw === "" ? 0 : parseFloat(feeRaw);
-    const time = $("#i-time").value;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { say("请填日期。", "err"); return; }
-    if (!/^\d{2}:\d{2}$/.test(time)) { say("请填时间（北京时间，精确到分钟）。", "err"); return; }
-    if (!(amount > 0)) { say("外币金额要填，要大于 0。", "err"); return; }
-    if (!(cny >= 0)) { say("人民币金额不能是负数；外币账户直转、没有人民币的，留空。", "err"); return; }
-    if (!(fee >= 0) || fee > cny) { say(cny > 0 ? "手续费不能是负数，也不能比人民币金额还多。" : "手续费是人民币，没有人民币金额时不用填。", "err"); return; }
-    const btn = $("#inSave");
-    btn.disabled = true;
-    try {
-      await db.collection("inflow").add(Object.assign({ dir, date, time, currency, amount, fee, note: $("#i-note").value.trim().slice(0, 120), createdAt: new Date().toISOString() }, cny > 0 ? { cny } : {}));
-      say("已保存：" + md(date) + " " + time + (cny > 0 ? (dir === "out" ? " 出金 " + money(amount, currency) + "，国内收到 " + money(cny, "CNY") : " 入金 国内转出 " + money(cny, "CNY") + "，到账 " + money(amount, currency)) + "，汇率 " + (cny / amount).toFixed(4)
-        : (dir === "out" ? " 出金 " : " 入金 ") + money(amount, currency) + "（外币账户直转，没有人民币金额）") + "。", "ok");
-      const keep = $("#i-date").value;
-      $("#inForm").reset();
-      $("#i-date").value = keep;
-      $("#i-time").value = bjNowHM();
-      $("#i-dir").dispatchEvent(new Event("change"));
-    } catch (err) { say(errText(err), "err"); } finally { btn.disabled = false; }
-  });
-
   function render() {
     cashWithTrades();
     const list = sortedTrades();
@@ -2264,7 +2148,6 @@ TAL|好未来|TAL Education
     renderPlan(list);
     renderHoldings(c);
     renderCash();
-    renderInflow();
     renderLog(list);
     renderSymList(c);
     renderHints();
@@ -2578,9 +2461,7 @@ TAL|好未来|TAL Education
   document.querySelectorAll('input[name="ekind"]').forEach((r) => r.addEventListener("change", () => {
     const kind = document.querySelector('input[name="ekind"]:checked').value;
     $("#tradeForm").hidden = kind !== "stk";
-    $("#cashForm").hidden = kind !== "cash"; $("#inForm").hidden = kind !== "inflow";
-    if (kind === "inflow" && !$("#i-date").value) $("#i-date").value = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(new Date()); // the transfer is made on a Beijing day
-    if (kind === "inflow" && !$("#i-time").value) $("#i-time").value = bjNowHM();
+    $("#cashForm").hidden = kind !== "cash";
   }));
   function readOnly(msg, kind) {
     $("#entryBtn").hidden = $("#impOpen").hidden = true;
@@ -2816,7 +2697,6 @@ TAL|好未来|TAL Education
     db.doc("config/actions").onSnapshot(applyDismissed, () => {});
     db.doc("config/main").onSnapshot(applyConfig, () => {});
     db.collection("cash").onSnapshot(applyCash, () => {});
-    db.collection("inflow").onSnapshot(applyInflow, () => {});
   }
 
   function applyTrades(snap) {
@@ -2841,6 +2721,7 @@ TAL|好未来|TAL Education
     if (fx >= 5 && fx <= 10) state.fx = r2(fx);
     const cny = Number(c.cny);
     if (cny >= 5 && cny <= 9) state.cny = cny;
+    state.principal = Number(c.principal) > 0 ? Number(c.principal) : 0;
     state.prices = Object.assign({}, c.prices || {});
     state.quotes = JSON.parse(JSON.stringify(c.quotes || {}));
     state.updatedAt = typeof c.updatedAt === "string" ? c.updatedAt : "";
