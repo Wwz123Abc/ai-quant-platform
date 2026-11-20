@@ -249,6 +249,8 @@ input.px { width: 104px; text-align: right; font-family: var(--f-num); font-vari
 .cb-bar.up { background: var(--up); }
 .cb-bar.down { background: var(--down); }
 .cb-v { font-family: var(--f-num); text-align: right; }
+.win .cb-row { grid-template-columns: 96px minmax(0, 1fr) 150px; }
+.win .cb-v small { color: var(--muted); font-family: inherit; margin-left: 6px; }
 .pnl-chart svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 .pnl-mark { font-size: 9px; font-weight: 600; fill: var(--surface); font-family: var(--f-num); }
 .pnl-note { font-size: 10.5px; font-family: var(--f-num); }
@@ -542,6 +544,14 @@ body::before {
     <p class="warn" id="warn" hidden></p>
     <p class="check" id="checkLine" hidden></p>
     <div class="hints" id="actHints" hidden></div>
+  </section>
+
+  <section aria-labelledby="win-h">
+    <div class="head-row">
+      <div class="title"><h2 id="win-h">盈利榜</h2><details class="help"><summary aria-label="盈利榜怎么算">?</summary><div class="help-body"><p>卖出赚了钱的股票，按已实现盈利从多到少排名（已扣费用，按移动平均成本算，不含分红利息，港股按当前汇率折成美元）。部分卖出的也在榜上，标“还持有”；全部卖出的标“已清仓”。卖出亏钱的不上榜，它们的已实现亏损算在总盈亏里。</p></div></details></div>
+      <p class="hint" id="winSum"></p>
+    </div>
+    <div class="contrib win" id="winBoard" hidden></div>
   </section>
 
   <section aria-labelledby="pnl-h">
@@ -1290,6 +1300,27 @@ TAL|好未来|TAL Education
       const w = Math.max(0.6, (Math.abs(it.v) / span) * 100), left = it.v >= 0 ? zero : zero - w;
       return '<div class="cb-row" title="' + esc(it.sym) + (it.held ? "" : "（已清仓）") + " " + signed(it.v) + '"><span class="cb-n">' + esc(it.sym) + '</span><div class="cb-track" style="--zero:' + zero.toFixed(2) +
         '%"><i class="cb-bar ' + tone(it.v) + '" style="left:' + left.toFixed(2) + "%;width:" + w.toFixed(2) + '%"></i></div><span class="cb-v ' + tone(it.v) + '">' + signed(it.v) + "</span></div>";
+    }).join("");
+  }
+
+  // The stocks sold at a profit, ranked by realized profit (sold-out ones and part-sold ones), in USD.
+  function renderWins(c) {
+    const box = $("#winBoard"), list = [];
+    for (const s of c.syms) {
+      const v = toUSD(s.realized, s.ccy);
+      if (!(v >= 0.005)) continue;
+      const sells = state.trades.filter((t) => t.symbol === s.symbol && t.side === "sell");
+      list.push({ sym: s.symbol, v, held: s.shares > 1e-9, n: sells.length, last: sells.reduce((d, t) => (t.date > d ? t.date : d), "") });
+    }
+    list.sort((a, b) => b.v - a.v);
+    $("#winSum").textContent = list.length ? "共 " + list.length + " 只 · 合计 " + signed(list.reduce((t, it) => t + it.v, 0)) : "";
+    box.hidden = !state.ready;
+    if (!list.length) { box.innerHTML = '<p class="empty">还没有卖出赚钱的股票。</p>'; return; }
+    const top = list[0].v;
+    box.innerHTML = list.map((it, i) => {
+      const w = Math.max(0.6, (it.v / top) * 100);
+      return '<div class="cb-row" title="' + esc(it.sym) + " 卖出 " + it.n + " 笔，最近一笔 " + md(it.last) + '"><span class="cb-n">' + (i + 1) + ". " + esc(it.sym) + '</span><div class="cb-track" style="--zero:0%">' +
+        '<i class="cb-bar up" style="left:0;width:' + w.toFixed(2) + '%"></i></div><span class="cb-v up">' + signed(it.v) + "<small>" + (it.held ? "还持有" : "已清仓") + "</small></span></div>";
     }).join("");
   }
 
@@ -2144,6 +2175,7 @@ TAL|好未来|TAL Education
     renderQuote(c);
     renderMix(c);
     renderStocks(c);
+    renderWins(c);
     renderPnl(list);
     renderPlan(list);
     renderHoldings(c);
