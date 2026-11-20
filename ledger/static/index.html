@@ -512,7 +512,7 @@ body::before {
 
   <section aria-labelledby="mix-h">
     <div class="head-row">
-      <div class="title"><h2 id="mix-h">资产占比</h2><details class="help"><summary aria-label="资产占比怎么算">?</summary><div class="help-body"><p>按总资产计算：每只股票（包括 SGOV）各占总资产的多少。股票按股票表格里的现价，港股按当前汇率折成美元。</p><p>汇丰活期美元现金记在“活期存款”里，计入现资产，但不计入这里的占比。</p><p>同一类用同一种颜色：蓝色是股票。表格最后一行是各类合计。</p><p>本金 = 你累计投进来的钱（固定，以后不再增加）。现资产 = 股票现在的市值 + 汇丰活期美元现金。现资产 − 本金 就是总盈亏，里面已经包含浮动盈亏、已实现盈亏和分红利息，和收益走势的累计收益一致；旁边的百分比 = 总盈亏 ÷ 在投的钱（股票成本），和“收益走势”里的收益率是同一个数。</p><p>SGOV 和别的股票一样：按现价算市值和涨跌，计入股票的只数和占比。</p><p>某只股票赚了钱卖掉、又把钱拿去买新股票时：卖出赚的部分记在“已实现”里，留在总盈亏中；拿去再买的钱，在原始资产里按“买入花的钱减去卖出拿回的钱”冲抵，不会算成新投入，也不会让盈亏重复或丢失。</p></div></details></div>
+      <div class="title"><h2 id="mix-h">资产占比</h2><details class="help"><summary aria-label="资产占比怎么算">?</summary><div class="help-body"><p>按现资产计算：每只股票（包括 SGOV）和活期现金各占现资产的多少。股票按股票表格里的现价，港股按当前汇率折成美元。</p><p>汇丰活期美元现金记在“活期存款”里，算作现资产的一部分，在圆盘里单独一块。</p><p>同一类用同一种颜色：蓝色是股票。表格最后一行是各类合计。</p><p>本金 = 你累计投进来的钱（固定，以后不再增加）。现资产 = 股票现在的市值 + 汇丰活期美元现金。现资产 − 本金 就是总盈亏，里面已经包含浮动盈亏、已实现盈亏和分红利息，和收益走势的累计收益一致；旁边的百分比 = 总盈亏 ÷ 本金，和“收益走势”里的收益率是同一个数。</p><p>SGOV 和别的股票一样：按现价算市值和涨跌，计入股票的只数和占比。</p><p>某只股票赚了钱卖掉、又把钱拿去买新股票时：卖出赚的部分记在“已实现”里，留在总盈亏中；拿去再买的钱，在原始资产里按“买入花的钱减去卖出拿回的钱”冲抵，不会算成新投入，也不会让盈亏重复或丢失。</p></div></details></div>
       <p class="hint" id="mixSum"></p>
     </div>
     <dl class="pnl-stats" id="assetStats" hidden></dl>
@@ -556,7 +556,7 @@ body::before {
 
   <section aria-labelledby="pnl-h">
     <div class="head-row">
-      <div class="title"><h2 id="pnl-h">收益走势</h2><details class="help"><summary aria-label="收益走势说明">?</summary><div class="help-body"><p>累计收益 = 股票浮动盈亏 + 已实现盈亏 + 分红（扣税后），从第一笔买入起按每天收盘价计算，单位美元（港股按当前汇率折算）。最后的“最新”点用今天的日期和股票表格里的现价，和总览对得上。</p><p>收益构成：股价涨跌（浮动盈亏加已实现盈亏，已扣费用）+ 分红（扣税后），两者相加等于累计收益。</p><p>收益率 = 累计收益 ÷ 当天的投入成本（股票成本），加仓那天成本变大，收益率会跳低。</p><p>下方柱子是每天的盈亏变动，B / S 是买入和卖出。鼠标移动或点按查看当天明细，选中图表后可用方向键逐日查看。</p></div></details></div>
+      <div class="title"><h2 id="pnl-h">收益走势</h2><details class="help"><summary aria-label="收益走势说明">?</summary><div class="help-body"><p>累计收益 = 股票浮动盈亏 + 已实现盈亏 + 分红（扣税后），从第一笔买入起按每天收盘价计算，单位美元（港股按当前汇率折算）。最后的“最新”点用今天的日期和股票表格里的现价，和总览对得上。</p><p>收益构成：股价涨跌（浮动盈亏加已实现盈亏，已扣费用）+ 分红（扣税后），两者相加等于累计收益。</p><p>收益率 = 累计收益 ÷ 本金（固定 20,000 美元，每一天都除以同一个数）；没有设置本金时才按当天的股票成本算。</p><p>下方柱子是每天的盈亏变动，B / S 是买入和卖出。鼠标移动或点按查看当天明细，选中图表后可用方向键逐日查看。</p></div></details></div>
       <p class="hint">累计收益 <span class="pnl-total" id="pnlTotal">—</span><span class="pnl-sub" id="pnlSub"></span></p>
       <p class="hint" id="pnlParts"></p>
     </div>
@@ -590,7 +590,7 @@ body::before {
 
   <section aria-labelledby="cash-h">
     <div class="head-row">
-      <div class="title"><h2 id="cash-h">活期存款</h2><details class="help"><summary aria-label="活期存款怎么算">?</summary><div class="help-body"><p>汇丰美元活期账户的余额，只记美元一个币种。</p><p>这张表只用来核对账（和银行 App 对数），不计入总资产、资产占比和盈亏。余额变了，直接在表里改数字。</p></div></details></div>
+      <div class="title"><h2 id="cash-h">活期存款</h2><details class="help"><summary aria-label="活期存款怎么算">?</summary><div class="help-body"><p>汇丰美元活期账户的余额，只记美元一个币种。</p><p>余额计入现资产和资产占比（有固定本金时），也方便和银行 App 对数；不计入盈亏，盈亏只看股票的买卖。余额变了，直接在表里改数字。</p></div></details></div>
       <p class="hint" id="cashSum"></p>
     </div>
     <div class="table-wrap">
@@ -670,7 +670,7 @@ body::before {
       </div>
       <div class="form-foot">
         <button class="btn" type="submit" id="cashSave">保存</button>
-        <p id="cashMsg" class="hint">银行活期美元账户里的钱，只用来核对账。余额变了，在首页“活期存款”表里直接改。</p>
+        <p id="cashMsg" class="hint">银行活期美元账户里的钱，算作现资产的一部分。余额变了，在首页“活期存款”表里直接改。</p>
       </div>
     </form>
   </dialog>
@@ -1135,12 +1135,15 @@ TAL|好未来|TAL Education
   const headingUp = (vs) => { for (let i = vs.length - 1; i > 0; i -= 1) { if (vs[i] !== vs[i - 1]) return vs[i] > vs[i - 1]; } return true; };
 
   // ---------- asset mix (share of total assets) ----------
-  const CLASS_NAME = { stk: "股票" };
+  const CLASS_NAME = { stk: "股票", cash: "活期现金" };
   const SHADES = [1, 0.7, 0.5, 0.36, 0.26];
   function mixItems(c) {
     const d = todayUS(), items = [];
     for (const s of c.syms) if (s.shares > 0 && Number(state.prices[s.symbol]) > 0) items.push({ k: "stk", name: s.symbol, sub: nameOf(s.symbol), v: toUSD(s.mv, s.ccy) });
-    const order = { stk: 0 };
+    // with a fixed principal the demand USD is part of the assets: it is the money not yet in stocks
+    const cash = state.principal > 0 ? state.cash.reduce((t, a) => t + cashUSD(a), 0) : 0;
+    if (cash > 0.005) items.push({ k: "cash", name: "活期现金", sub: "汇丰活期美元", v: cash });
+    const order = { stk: 0, cash: 1 };
     items.sort((a, b) => order[a.k] - order[b.k] || b.v - a.v);
     const seen = {};
     for (const it of items) { const n = seen[it.k] = (seen[it.k] || 0) + 1; it.op = SHADES[Math.min(n - 1, SHADES.length - 1)]; }
@@ -1250,15 +1253,16 @@ TAL|好未来|TAL Education
     const unpriced = c.syms.some((s) => s.shares > 0 && !(Number(state.prices[s.symbol]) > 0));
     $("#mixSum").textContent = unpriced ? "有股票还没有价格，暂不计入；点“刷新数据”取价格。" : items.length ? "共 " + items.length + " 项" : "";
     $("#mixTotal").textContent = total > 0 ? money(total) : "—";
-    // With a fixed principal (config.principal: all the money ever put in, no more is added) the assets are stocks + the demand USD,
-    // and 总盈亏 stays the figure of the profit trend. Without one, original assets are what the stocks cost net of what was taken back.
-    // The percentage is against the money at work (stock cost), the same as the return rate of the profit trend.
-    const as = $("#assetStats"), profit = c.unreal + c.realized + c.dividends, atWork = c.cost, principal = state.principal;
-    const cash = state.cash.reduce((t, a) => t + cashUSD(a), 0), assets = principal > 0 ? total + cash : total, original = principal > 0 ? principal : total - profit;
+    // With a fixed principal (config.principal: all the money ever put in, no more is added) the assets are the stocks + the demand USD
+    // (total above already has both) and the percentage is against the principal, as the profit trend's. Without one, original assets are
+    // what the stocks cost net of what was taken back, and the percentage is against the stock cost.
+    const as = $("#assetStats"), profit = c.unreal + c.realized + c.dividends, principal = state.principal;
+    const stocksV = items.filter((it) => it.k === "stk").reduce((t, it) => t + it.v, 0), cashV = total - stocksV;
+    const original = principal > 0 ? principal : total - profit, base = principal > 0 ? principal : c.cost;
     as.hidden = !(total > 0);
-    as.innerHTML = total > 0 ? stat("现资产", money(assets), "", principal > 0 ? "股票 " + money(total) + " + 活期现金 " + money(cash) : "持仓现在的价值") +
+    as.innerHTML = total > 0 ? stat("现资产", money(total), "", principal > 0 ? "股票 " + money(stocksV) + " + 活期现金 " + money(cashV) : "持仓现在的价值") +
       stat(principal > 0 ? "本金" : "原始资产", money(original), "", principal > 0 ? "累计投入，以后不再加钱" : "投入的本金") +
-      stat("总盈亏", signed(profit), tone(profit), [atWork > 0 ? pct((profit / atWork) * 100) : "", "现资产 − " + (principal > 0 ? "本金" : "原始资产")].filter(Boolean).join(" · ")) : "";
+      stat("总盈亏", signed(profit), tone(profit), [base > 0 ? pct((profit / base) * 100) : "", "现资产 − " + (principal > 0 ? "本金" : "原始资产")].filter(Boolean).join(" · ")) : "";
     MIX.lay = drawDonut($("#mixChart"), items, total, "资产占比", (it) => (it.k === "stk" ? it.name : CLASS_NAME[it.k]));
     if (!MIX.lay) {
       $("#mix tbody").innerHTML = '<tr><td colspan="4" class="empty">' + (state.ready ? "还没有持仓。" : "正在读取…") + "</td></tr>";
@@ -1432,7 +1436,8 @@ TAL|好未来|TAL Education
       }
       const total = value - cost + realized + dividends, day = total - prev, base = cost;
       prev = total;
-      return { date: d, live: isLive, value, cost, realized, dividends, total, day, pct: base > 0 ? total / base : null, bySym, trades };
+      const rbase = state.principal > 0 ? state.principal : base;   // with a fixed principal every day's return is against it
+      return { date: d, live: isLive, value, cost, realized, dividends, total, day, pct: rbase > 0 ? total / rbase : null, bySym, trades };
     });
   }
   // One year from the first investment; the calendar covers it.
