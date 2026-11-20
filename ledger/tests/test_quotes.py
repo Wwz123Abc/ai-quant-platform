@@ -71,6 +71,36 @@ class RefreshQuotes(unittest.TestCase):
         self.assertEqual((px, meta["kind"]), (702.0, "close"))
         self.assertEqual(self.refresh(closing, session=False), {})            # and then it is left alone
 
+    def test_the_daily_bar_is_fetched_again_after_the_session_ends_until_it_equals_the_close(self):
+        app._close_due.clear()
+        app._close_tries.clear()
+        self.refresh(LIVE)
+        self.assertNotIn(self.uid, app._close_due)                            # nothing while the session runs
+        app.put_doc(0, "history", "VOO", {"closes": {"2026-11-04": 700.0}})   # the bar was fetched mid-session
+        self.refresh({**LIVE, "price": 702.0, "kind": "close"}, session=False)
+        due = app._close_due[self.uid]
+        calls = []
+        with mock.patch.object(app, "refresh_market", lambda uid: calls.append(uid)):
+            self.assertFalse(app.refresh_after_close(self.uid, now=due - 1))  # too early: the bar may not be final yet
+            self.assertTrue(app.refresh_after_close(self.uid, now=due))
+            self.assertEqual(self.uid in app._close_due, True)                # still 700 against 702: try again later
+            app.put_doc(0, "history", "VOO", {"closes": {"2026-11-04": 702.0}})
+            self.assertTrue(app.refresh_after_close(self.uid, now=due + app.CLOSE_WAIT))
+        self.assertEqual(calls, [self.uid, self.uid])
+        self.assertNotIn(self.uid, app._close_due)                            # equal now: done
+
+    def test_it_gives_up_after_a_few_tries(self):
+        app._close_due.clear()
+        app._close_tries.clear()
+        app.put_doc(0, "history", "VOO", {"closes": {"2026-11-04": 700.0}})
+        self.refresh(LIVE)
+        self.refresh({**LIVE, "price": 702.0, "kind": "close"}, session=False)
+        now = app._close_due[self.uid]
+        with mock.patch.object(app, "refresh_market", lambda uid: None):
+            for i in range(app.CLOSE_TRIES):
+                app.refresh_after_close(self.uid, now=now + i * app.CLOSE_WAIT)
+        self.assertNotIn(self.uid, app._close_due)
+
     def test_a_manual_price_from_a_later_day_is_kept(self):
         app.put_doc(self.uid, "config", "main", {"quotes": {"VOO": {"date": "2026-11-05", "kind": "close", "source": "手动"}}}, merge=True)
         self.assertEqual(self.refresh(LIVE), {})

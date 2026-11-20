@@ -995,6 +995,8 @@ def refresh_quotes(uid, now=None):
         old = meta.get(s) or {}
         if (x["kind"] != "live" and old.get("kind") != "live") or (old.get("source") == "手动" and str(old.get("date", "")) > x["date"]):
             continue
+        if old.get("kind") == "live" and x["kind"] != "live":   # the session just ended: its daily bar was fetched mid-session
+            _close_due[uid] = (now or time.time()) + CLOSE_WAIT
         if prices.get(s) == x["price"] and old.get("kind") == x["kind"] and old.get("date") == x["date"]:
             continue
         prices[s] = x["price"]
@@ -1006,6 +1008,37 @@ def refresh_quotes(uid, now=None):
 
 
 MISSING_TRIES, MISSING_RETRY = 3, 300   # a stock without data is fetched for at most 3 times, 5 minutes apart
+CLOSE_WAIT, CLOSE_TRIES = 600, 3        # after a session ends the daily bars are fetched again, 10 minutes later, up to 3 times
+_close_due = {}                         # uid -> when to fetch them
+_close_tries = {}                       # uid -> attempts so far
+
+
+def stale_closes(uid):
+    """Stocks whose quote is a close but whose newest daily bar is not that close (the bar was fetched during the session)."""
+    quotes = (get_doc(uid, "config", "main") or {}).get("quotes") or {}
+    prices = (get_doc(uid, "config", "main") or {}).get("prices") or {}
+    out = []
+    for s, m in quotes.items():
+        h = (get_doc(0, "history", s) or {}).get("closes") or {}
+        if (m or {}).get("kind") == "close" and m.get("date") in h and abs(float(h[m["date"]]) - float(prices.get(s) or 0)) > 0.011:
+            out.append(s)
+    return out
+
+
+def refresh_after_close(uid, now=None):
+    """Once a session has ended and CLOSE_WAIT has passed, fetches the daily bars again so the day's close replaces the
+    mid-session value. Tries again while a bar still differs from its close, at most CLOSE_TRIES times."""
+    now = now or time.time()
+    if uid not in _close_due or now < _close_due[uid]:
+        return False
+    refresh_market(uid)
+    _close_tries[uid] = _close_tries.get(uid, 0) + 1
+    if stale_closes(uid) and _close_tries[uid] < CLOSE_TRIES:
+        _close_due[uid] = now + CLOSE_WAIT
+    else:
+        del _close_due[uid]
+        _close_tries.pop(uid, None)
+    return True
 
 
 def held_symbols(uid):
@@ -1062,6 +1095,7 @@ def quote_loop():
                 for uid in uids:
                     fill_missing(uid)       # a stock just bought for the first time: its price and history, right away
                     refresh_quotes(uid)
+                    refresh_after_close(uid)
             finally:
                 refresh_lock.release()
             last_error = None

@@ -1418,7 +1418,9 @@ TAL|好未来|TAL Education
       let value = 0, cost = 0;
       const bySym = [];
       for (const sym of Object.keys(pos)) {
-        const c = isLive && Number(state.prices[sym]) > 0 ? Number(state.prices[sym]) : state.history[sym] && state.history[sym][d];
+        // the newest day takes the quote when the quote is that day's close: the daily bar may have been fetched during the session
+        const q = state.quotes[sym], quoted = Number(state.prices[sym]) > 0 && (isLive || (d === lastHist && q && q.kind === "close" && q.date === d));
+        const c = quoted ? Number(state.prices[sym]) : state.history[sym] && state.history[sym][d];
         if (c != null) px[sym] = Number(c);
         const s = pos[sym];
         if (s.shares > 1e-9 && px[sym] != null) {
@@ -1923,6 +1925,14 @@ TAL|好未来|TAL Education
     drawIntraday();
   });
 
+  // The last minute of the line is the price the card above uses, so both end on the same number (the minute feed's last point can
+  // differ from the quote by a few cents); only when the quote belongs to the plotted session.
+  function pinLast(points, sym, date) {
+    const q = state.quotes[sym], px = Number(state.prices[sym]);
+    if (!(px > 0) || !q || q.date !== date || !points.length) return points;
+    return points.slice(0, -1).concat([[points[points.length - 1][0], px]]);
+  }
+
   // What one tab plots: {t, v, base, ccy, label, x0, x1} or null when there is nothing to plot.
   function tlData() {
     const have = TL.syms.filter((s) => TL.series[s] && TL.series[s].points.length);
@@ -1940,7 +1950,7 @@ TAL|好未来|TAL Education
     const stocks = have.map((s) => {
       const r = held.get(s), date = TL.series[s].date, day = dayOf(s, r.shares, r.price, date);
       // measured from what was bought or sold since the previous close, as the figure at the top of the card is; each such trade counts from the time it was recorded
-      return { shares: r.shares, ccy: r.ccy, prev: prevClose(s, date), basis: day ? day.basis : null, pbase: day ? day.base : null, lots: day ? day.lots : null, points: TL.series[s].points };
+      return { shares: r.shares, ccy: r.ccy, prev: prevClose(s, date), basis: day ? day.basis : null, pbase: day ? day.base : null, lots: day ? day.lots : null, points: pinLast(TL.series[s].points, s, date) };
     });
     const p = LedgerCalc.intradayPortfolio(stocks, toUSD);
     if (!p.used) return null;
