@@ -239,6 +239,7 @@ input.px { width: 104px; text-align: right; font-family: var(--f-num); font-vari
 .pnl-mode button + button { border-left: 1px solid var(--line); }
 .pnl-mode button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
 .pnl-bar { gap: 8px; flex-wrap: wrap; }
+.logfold > summary { cursor: pointer; padding: 8px 0; color: var(--muted); font-size: 14px; }
 .contrib { margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 12px 14px; }
 .contrib h3 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
 .cb-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 96px; align-items: center; gap: 8px; padding: 3px 0; font-size: 13px; }
@@ -716,6 +717,8 @@ body::before {
       <div class="title"><h2 id="log-h">交易记录</h2><button class="mini" type="button" id="impOpen">导入</button></div>
       <p class="hint" id="logSum"></p>
     </div>
+    <details class="logfold">
+    <summary>展开 / 收起交易记录</summary>
     <div class="logbar">
       <div class="seg" role="radiogroup" aria-label="按方向筛选">
         <input type="radio" name="lside" id="ls-all" value="all" checked><label for="ls-all">全部</label>
@@ -731,6 +734,7 @@ body::before {
         <tbody><tr><td colspan="9" class="empty">正在读取交易记录…</td></tr></tbody>
       </table>
     </div>
+    </details>
   </section>
 
   <section aria-labelledby="sys-h" id="sysSec" hidden>
