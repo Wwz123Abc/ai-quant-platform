@@ -776,7 +776,7 @@ body::before {
       if (force || v !== version) { version = v; await Promise.all(subs.map(pull)); }
     } catch (e) { /* the next poll retries */ }
   }
-  setInterval(() => { if (!document.hidden) poll(); }, 15000);
+  setInterval(() => { if (!document.hidden) poll(); }, 3000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
   const after = async (p) => { const r = await p; await poll(true); return r; };
   const enc = encodeURIComponent;
@@ -1909,7 +1909,7 @@ TAL|好未来|TAL Education
     } catch (e) { /* the next round retries */ }
     TL.loading = false;
   }
-  setInterval(() => { if (!document.hidden) loadIntraday(); }, 30000);
+  setInterval(() => { if (!document.hidden) loadIntraday(); }, 10000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) loadIntraday(); });
 
   function tlSetup(rows) {
