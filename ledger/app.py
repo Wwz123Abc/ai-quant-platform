@@ -75,6 +75,8 @@ MAX_USERS = 2000
 MAX_DOCS = 5000          # records per account
 REFRESH_GAP = 30         # seconds between two refreshes of one account
 QUOTE_EVERY = 5          # seconds between automatic price updates while a market is open
+EVENTS_MAX, EVENTS_BEAT, EVENTS_POLL, EVENTS_SLOTS = 600, 15, 0.5, 20   # push stream: lifetime, idle comment, version check, parallel streams
+_event_slots = threading.BoundedSemaphore(EVENTS_SLOTS)
 RESET_HOURS = 24
 HK, NY = ZoneInfo("Asia/Hong_Kong"), ZoneInfo("America/New_York")
 write_lock = threading.Lock()
@@ -1194,6 +1196,37 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def stream_events(self, uid):
+        """Server-sent events: a line each time the data version moves (a new price, a record), so an open page reloads at once instead of
+        waiting for its next poll. It ends after EVENTS_MAX seconds (the browser reconnects by itself), and at most EVENTS_SLOTS
+        streams run at a time (a page that cannot get one just keeps polling)."""
+        if not _event_slots.acquire(blocking=False):
+            return self.send_json(503, {"error": "推送连接已满，页面会改用定时读取。"})
+        try:
+            self.send_response(200)
+            for k, v in (("Content-Type", "text/event-stream"), ("Cache-Control", "no-store"), ("X-Accel-Buffering", "no")):
+                self.send_header(k, v)
+            self.end_headers()
+            version = lambda: "%s-%s" % (get_meta("version:0") or "0", get_meta("version:%d" % uid) or "0")
+            last, now = None, time.time()
+            end, beat = now + EVENTS_MAX, now
+            while time.time() < end:
+                v = version()
+                if v != last:
+                    last, beat = v, time.time()
+                    self.wfile.write(("data: %s\n\n" % v).encode())
+                    self.wfile.flush()
+                elif time.time() - beat >= EVENTS_BEAT:   # a comment line keeps the proxy from closing an idle stream
+                    beat = time.time()
+                    self.wfile.write(b": \n\n")
+                    self.wfile.flush()
+                time.sleep(EVENTS_POLL)
+        except OSError:   # the page went away
+            pass
+        finally:
+            _event_slots.release()
+        self.close_connection = True
+
     def send_file(self, name, ctype="text/html; charset=utf-8", cache="no-cache"):
         path = os.path.join(STATIC, name)
         with open(path, "rb") as f:
@@ -1367,6 +1400,8 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as e:
                     errors[s] = str(e)[:120]
             return self.send_json(200, {"series": series, "errors": errors})
+        if parts == ["events"] and method == "GET":
+            return self.stream_events(uid)
         if parts == ["version"] and method == "GET":
             return self.send_json(200, {"version": "%s-%s" % (get_meta("version:0") or "0", get_meta("version:%d" % uid) or "0")})
         if parts == ["refresh"] and method == "POST":

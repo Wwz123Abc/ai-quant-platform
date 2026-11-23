@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 import urllib.error
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -233,3 +234,55 @@ class Dividends(unittest.TestCase):
             raise urllib.error.HTTPError(url, 404, "nf", {}, None)
         with mock.patch.object(app, "fetch", gone):
             self.assertEqual(app.us_dividends("NEWCO"), [])
+
+
+class EventStream(unittest.TestCase):
+    """The push stream (Handler.stream_events): a line when the version moves, comments when idle, a slot limit."""
+
+    class Fake:
+        def __init__(self):
+            self.out, self.codes, self.close_connection = b"", [], False
+            self.wfile = self
+
+        def send_response(self, code): self.codes.append(code)
+        def send_header(self, k, v): pass
+        def end_headers(self): pass
+        def write(self, b): self.out += b
+        def flush(self): pass
+        def send_json(self, code, obj): self.codes.append(code)
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.patches = [mock.patch.object(app, "DATA", self.dir.name), mock.patch.object(app, "DB_PATH", os.path.join(self.dir.name, "ledger.db"))]
+        for p in self.patches:
+            p.start()
+        app.init_db()
+        self.uid = app.create_user("tester", "x")
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        self.dir.cleanup()
+
+    def test_it_sends_the_version_and_then_each_change(self):
+        import threading, time
+        f = self.Fake()
+        with mock.patch.object(app, "EVENTS_MAX", 1.2), mock.patch.object(app, "EVENTS_POLL", 0.05), mock.patch.object(app, "EVENTS_BEAT", 0.3):
+            t = threading.Thread(target=app.Handler.stream_events, args=(f, self.uid))
+            t.start()
+            time.sleep(0.3)
+            app.put_doc(self.uid, "config", "main", {"prices": {"VOO": 700}}, merge=True)
+            t.join(5)
+        lines = [x for x in f.out.decode().split("\n\n") if x.startswith("data:")]
+        self.assertGreaterEqual(len(lines), 2)                 # the first version, then the change
+        self.assertNotEqual(lines[0], lines[-1])
+        self.assertIn(": ", f.out.decode())                    # idle comments in between
+        self.assertEqual(f.codes, [200])
+
+    def test_a_full_house_is_turned_away(self):
+        f = self.Fake()
+        full = threading.BoundedSemaphore(1)
+        full.acquire()
+        with mock.patch.object(app, "_event_slots", full):
+            app.Handler.stream_events(f, self.uid)
+        self.assertEqual(f.codes, [503])
