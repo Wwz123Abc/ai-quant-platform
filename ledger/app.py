@@ -17,6 +17,7 @@ notes belong to one account and only it can read them.
   python3 app.py backup                      # copy the database to data/backups/, keep 30
   python3 app.py vision-key                  # turn on screenshot import: asks for a DeepSeek or DashScope API key
   python3 app.py vision-key off              # turn it off and forget the key
+  python3 app.py alpaca-key [off]            # live US trades over WebSocket (Alpaca IEX): asks for the key ID and secret
 """
 import concurrent.futures
 import datetime as dt
@@ -75,7 +76,7 @@ MAX_USERS = 2000
 MAX_DOCS = 5000          # records per account
 REFRESH_GAP = 30         # seconds between two refreshes of one account
 QUOTE_EVERY = 5          # seconds between automatic price updates while a market is open
-EVENTS_MAX, EVENTS_BEAT, EVENTS_POLL, EVENTS_SLOTS = 600, 15, 0.5, 20   # push stream: lifetime, idle comment, version check, parallel streams
+EVENTS_MAX, EVENTS_BEAT, EVENTS_POLL, EVENTS_SLOTS = 600, 15, 0.25, 20   # push stream: lifetime, idle comment, version check, parallel streams
 _event_slots = threading.BoundedSemaphore(EVENTS_SLOTS)
 RESET_HOURS = 24
 HK, NY = ZoneInfo("Asia/Hong_Kong"), ZoneInfo("America/New_York")
@@ -988,6 +989,8 @@ def refresh_quotes(uid, now=None):
     if not live:
         return {}
     q, errs = safe_quotes(live)
+    for s in [s for s in q if live_price(s)]:   # a live trade of the last seconds is newer than the poll
+        del q[s]
     for s in [s for s in errs if not is_hk(s)]:   # Tencent did not give it: the backups
         x = backup_quote(s)
         if x:
@@ -1081,6 +1084,228 @@ def fill_missing(uid, now=None):
     last_refresh[uid] = now
     refresh_market(uid)
     return missing
+
+
+# ---------------------------------------------------------------- live trades from Alpaca (IEX feed, WebSocket)
+# Tencent is polled every few seconds; Alpaca pushes each trade as it happens. While a trade is fresh it beats the poll, is pushed to
+# open pages at once (server-sent event "quote") and is saved to the account's prices every LIVE_SAVE seconds. Without a key
+# (python3 app.py alpaca-key) none of this runs and the page works as before.
+LIVE_FRESH, LIVE_SAVE, LIVE_MAX = 20, 10, 30   # a trade this recent (s) beats the poll; save every; the free plan allows 30 symbols
+LIVE_SKIP = {"I", "T", "U", "Z"}               # odd lots, extended hours, out of sequence: they do not move the last price
+_live, _live_lock, _lags = {}, threading.Lock(), []   # sym -> (price, trade epoch seconds); recent trade-to-server delays
+
+
+def live_price(sym, now=None):
+    """(price, trade time) of a live trade not older than LIVE_FRESH seconds, else None."""
+    with _live_lock:
+        x = _live.get(sym)
+    return x if x and (now or time.time()) - x[1] <= LIVE_FRESH else None
+
+
+def live_snapshot(now=None):
+    return {s: x for s in list(_live) if (x := live_price(s, now))}
+
+
+def note_trade(sym, price, ts, now=None):
+    """Keeps a trade as the symbol's live price: only in the regular session, only newer than the one held."""
+    now = now or time.time()
+    if not (price > 0) or SYMBOL_RE.match(sym) is None or not in_session(sym, dt.datetime.fromtimestamp(now, NY)):
+        return False
+    with _live_lock:
+        if sym in _live and ts < _live[sym][1]:
+            return False
+        _live[sym] = (price, ts)
+        _lags.append(now - ts)
+        del _lags[:-200]
+    return True
+
+
+def handle_alpaca(msgs, now=None):
+    """Applies the messages of one Alpaca frame (a JSON list): trades become live prices; returns the error messages."""
+    errors = []
+    for m in msgs if isinstance(msgs, list) else []:
+        if m.get("T") == "t" and not LIVE_SKIP & set(m.get("c") or []):
+            try:
+                ts = dt.datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", m["t"])).timestamp()
+                note_trade(str(m["S"]), float(m["p"]), ts, now)
+            except (KeyError, ValueError, TypeError):
+                pass
+        elif m.get("T") == "error":
+            errors.append("%s %s" % (m.get("code"), m.get("msg")))
+    return errors
+
+
+def live_symbols():
+    """The US stocks any account holds, for the live subscription."""
+    with db() as con:
+        uids = [r["id"] for r in con.execute("SELECT id FROM users")]
+    return sorted({s for u in uids for s in held_symbols(u) if not is_hk(s)})[:LIVE_MAX]
+
+
+def save_live(now=None):
+    """Writes the fresh live prices into each account's prices (what the page and the intraday curve read)."""
+    snap = live_snapshot(now)
+    if not snap:
+        return
+    with db() as con:
+        uids = [r["id"] for r in con.execute("SELECT id FROM users")]
+    for uid in uids:
+        cfg = get_doc(uid, "config", "main") or {}
+        prices, meta, changed = dict(cfg.get("prices") or {}), dict(cfg.get("quotes") or {}), False
+        for s, (p, ts) in snap.items():
+            if s in prices and prices[s] != p:
+                old = meta.get(s) or {}
+                prices[s] = p
+                meta[s] = {**old, "date": dt.datetime.fromtimestamp(ts, NY).date().isoformat(), "kind": "live", "source": "Alpaca IEX", "currency": "USD"}
+                changed = True
+        if changed:
+            put_doc(uid, "config", "main", {"prices": prices, "quotes": meta, "updatedAt": now_iso()}, merge=True)
+
+
+class WebSocket:
+    """A small WebSocket client (RFC 6455: text frames, ping/pong, close), so the server needs nothing beyond the standard library."""
+    GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+    def __init__(self, host, path, port=443, tls=True, timeout=15):
+        import base64
+        import socket
+        import ssl
+        raw = socket.create_connection((host, port), timeout=timeout)
+        self.s = ssl.create_default_context().wrap_socket(raw, server_hostname=host) if tls else raw
+        self.s.settimeout(timeout)
+        self.buf, self.timeout = b"", socket.timeout
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.s.sendall(("GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\n"
+                        "Sec-WebSocket-Version: 13\r\n\r\n" % (path, host, key)).encode())
+        while b"\r\n\r\n" not in self.buf:
+            chunk = self.s.recv(4096)
+            if not chunk:
+                raise OSError("websocket: closed during the handshake")
+            self.buf += chunk
+        head, self.buf = self.buf.split(b"\r\n\r\n", 1)
+        want = base64.b64encode(hashlib.sha1((key + self.GUID).encode()).digest()).decode()
+        if not head.startswith(b"HTTP/1.1 101") or want.lower() not in head.decode("latin1").lower():
+            raise OSError("websocket: handshake refused (%s)" % head[:40].decode("latin1"))
+
+    def _need(self, n):
+        while len(self.buf) < n:
+            chunk = self.s.recv(65536)
+            if not chunk:
+                raise EOFError("websocket closed")
+            self.buf += chunk
+        out, self.buf = self.buf[:n], self.buf[n:]
+        return out
+
+    def _send(self, op, payload=b""):
+        import struct
+        n, mask = len(payload), os.urandom(4)
+        if n < 126:
+            head = bytes([0x80 | op, 0x80 | n])
+        elif n < 65536:
+            head = bytes([0x80 | op, 0x80 | 126]) + struct.pack(">H", n)
+        else:
+            head = bytes([0x80 | op, 0x80 | 127]) + struct.pack(">Q", n)
+        self.s.sendall(head + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(payload)))
+
+    def send(self, text):
+        self._send(0x1, text.encode())
+
+    def ping(self):
+        self._send(0x9)
+
+    def recv(self):
+        """The next text message, or None when nothing arrived within the timeout."""
+        import struct
+        text, started = b"", False
+        while True:
+            try:
+                b0, b1 = self._need(2)
+            except self.timeout:
+                if started:
+                    raise
+                return None
+            started = True
+            op, n = b0 & 0x0F, b1 & 0x7F
+            if n == 126:
+                n = struct.unpack(">H", self._need(2))[0]
+            elif n == 127:
+                n = struct.unpack(">Q", self._need(8))[0]
+            payload = self._need(n)
+            if op == 0x8:
+                raise EOFError("websocket closed by the server")
+            if op == 0x9:
+                self._send(0xA, payload)
+            elif op in (0x0, 0x1):
+                text += payload
+                if b0 & 0x80:
+                    return text.decode("utf-8", "replace")
+
+    def close(self):
+        try:
+            self.s.close()
+        except OSError:
+            pass
+
+
+def alpaca_session(ws, key, secret):
+    """One connection: log in, keep the subscription equal to the held stocks, apply trades, save prices. Returns on any failure."""
+    def read():
+        m = ws.recv()
+        return json.loads(m) if m else []
+    read()   # the greeting
+    ws.send(json.dumps({"action": "auth", "key": key, "secret": secret}))
+    answer = []
+    for _ in range(4):   # the answer comes right away; do not wait for ever on a silent server
+        answer = read()
+        if answer:
+            break
+    if not any(m.get("msg") == "authenticated" for m in answer):
+        raise PermissionError("alpaca refused the login: %s" % json.dumps(answer, ensure_ascii=False)[:150])
+    print("alpaca: logged in", flush=True)
+    have, last_sync, last_save, last_log, last_ping = set(), 0.0, 0.0, time.time(), time.time()
+    while True:
+        now = time.time()
+        if now - last_sync >= 30:
+            want = set(live_symbols())
+            if want - have:
+                ws.send(json.dumps({"action": "subscribe", "trades": sorted(want - have)}))
+            if have - want:
+                ws.send(json.dumps({"action": "unsubscribe", "trades": sorted(have - want)}))
+            have, last_sync = want, now
+        for err in handle_alpaca(read(), now):
+            raise RuntimeError("alpaca: " + err)
+        if time.time() - last_save >= LIVE_SAVE:
+            last_save = time.time()
+            save_live()
+        if time.time() - last_ping >= 20:
+            last_ping = time.time()
+            ws.ping()
+        if _lags and time.time() - last_log >= 300:
+            last_log = time.time()
+            lag = sorted(_lags)
+            print("alpaca: %d trades, trade-to-server delay median %.2f s, 90%% %.2f s" % (len(lag), lag[len(lag) // 2], lag[int(len(lag) * 0.9)]), flush=True)
+
+
+def alpaca_loop(host="stream.data.alpaca.markets", path="/v2/iex", port=443, tls=True, retry=5):
+    """Keeps one Alpaca connection up while a key is stored; waits and retries after any failure (the free plan allows one connection)."""
+    wait = retry
+    while True:
+        key, secret = get_meta("alpaca_key"), get_meta("alpaca_secret")
+        if not key or not secret:
+            time.sleep(30)
+            continue
+        ws = None
+        try:
+            ws = WebSocket(host, path, port, tls)
+            wait = retry
+            alpaca_session(ws, key, secret)
+        except Exception as e:
+            print("alpaca: %s: %s; trying again in %d s" % (type(e).__name__, str(e)[:120], wait), flush=True)
+        finally:
+            if ws:
+                ws.close()
+        time.sleep(wait)
+        wait = min(wait * 2, 120)
 
 
 def quote_loop():
@@ -1208,9 +1433,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header(k, v)
             self.end_headers()
             version = lambda: "%s-%s" % (get_meta("version:0") or "0", get_meta("version:%d" % uid) or "0")
-            last, now = None, time.time()
+            last, now, sent = None, time.time(), {}
             end, beat = now + EVENTS_MAX, now
             while time.time() < end:
+                fresh = {s: x for s, x in live_snapshot().items() if sent.get(s) != x}
+                if fresh:   # live trades, pushed as they come: the page updates the prices without reloading anything
+                    sent.update(fresh)
+                    beat = time.time()
+                    self.wfile.write(("event: quote\ndata: %s\n\n" % json.dumps({s: list(x) for s, x in fresh.items()})).encode())
+                    self.wfile.flush()
                 v = version()
                 if v != last:
                     last, beat = v, time.time()
@@ -1561,6 +1792,7 @@ def main():
         print("%d accounts, registration %s; listening on %s:%d" % (user_count(), "open" if registration_open() else "closed", host, port), flush=True)
         if os.environ.get("LEDGER_AUTO_QUOTES", "1") != "0":
             threading.Thread(target=quote_loop, name="quote-loop", daemon=True).start()
+            threading.Thread(target=alpaca_loop, name="alpaca-loop", daemon=True).start()
         ThreadingHTTPServer((host, port), Handler).serve_forever()
     elif cmd == "users":
         with db() as con:
@@ -1622,6 +1854,25 @@ def main():
             print(coll, len(docs))
     elif cmd == "backup":
         backup()
+    elif cmd == "alpaca-key":
+        if sys.argv[2:3] == ["off"]:
+            with write_lock, db() as con:
+                con.execute("DELETE FROM meta WHERE k IN ('alpaca_key', 'alpaca_secret')")
+            print("live trades off (the server goes back to polling)")
+        else:
+            import getpass
+            key = getpass.getpass("Alpaca API key ID (input hidden): ").strip()
+            secret = getpass.getpass("Alpaca API secret (input hidden): ").strip()
+            req = urllib.request.Request("https://data.alpaca.markets/v2/stocks/QQQM/trades/latest?feed=iex",
+                                         headers={"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret})
+            try:
+                urllib.request.urlopen(req, timeout=20).close()
+            except urllib.error.HTTPError as e:
+                raise SystemExit("Alpaca refused these keys (HTTP %d); nothing was saved" % e.code)
+            with write_lock, db() as con:
+                con.execute("INSERT INTO meta(k, v) VALUES('alpaca_key', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", (key,))
+                con.execute("INSERT INTO meta(k, v) VALUES('alpaca_secret', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", (secret,))
+            print("saved; restart the service (sudo systemctl restart stock-ledger) and live trades start")
     elif cmd == "vision-key":
         if sys.argv[2:3] == ["off"]:
             with write_lock, db() as con:

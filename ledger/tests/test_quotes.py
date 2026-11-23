@@ -286,3 +286,145 @@ class EventStream(unittest.TestCase):
         with mock.patch.object(app, "_event_slots", full):
             app.Handler.stream_events(f, self.uid)
         self.assertEqual(f.codes, [503])
+
+
+class FakeAlpaca:
+    """A tiny WebSocket server on localhost speaking the part of Alpaca's protocol the client uses."""
+
+    def __init__(self, auth_ok=True):
+        import socket
+        self.srv = socket.socket()
+        self.srv.bind(("127.0.0.1", 0))
+        self.srv.listen(1)
+        self.port = self.srv.getsockname()[1]
+        self.got, self.auth_ok = [], auth_ok
+        self.t = threading.Thread(target=self.run, daemon=True)
+        self.t.start()
+
+    def frame(self, text, op=1):
+        import struct
+        b = text.encode()
+        head = bytes([0x80 | op, len(b)]) if len(b) < 126 else bytes([0x80 | op, 126]) + struct.pack(">H", len(b))
+        return head + b
+
+    def read_frame(self, c):
+        import struct
+        def need(n):
+            out = b""
+            while len(out) < n:
+                chunk = c.recv(n - len(out))
+                if not chunk:
+                    raise EOFError
+                out += chunk
+            return out
+        b0, b1 = need(2)
+        n = b1 & 0x7F
+        if n == 126:
+            n = struct.unpack(">H", need(2))[0]
+        mask = need(4)
+        data = bytes(x ^ mask[i % 4] for i, x in enumerate(need(n)))
+        return b0 & 0x0F, data.decode()
+
+    def run(self):
+        import base64
+        import hashlib
+        c, _ = self.srv.accept()
+        req = b""
+        while b"\r\n\r\n" not in req:
+            req += c.recv(4096)
+        key = [l.split(b": ")[1] for l in req.split(b"\r\n") if l.lower().startswith(b"sec-websocket-key")][0].decode()
+        acc = base64.b64encode(hashlib.sha1((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
+        c.sendall(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n" % acc).encode())
+        c.sendall(self.frame('[{"T":"success","msg":"connected"}]'))
+        try:
+            while True:
+                op, text = self.read_frame(c)
+                if op == 9:
+                    continue
+                self.got.append(json.loads(text))
+                if self.got[-1].get("action") == "auth":
+                    c.sendall(self.frame('[{"T":"success","msg":"authenticated"}]' if self.auth_ok else '[{"T":"error","code":402,"msg":"auth failed"}]'))
+                if self.got[-1].get("action") == "subscribe":
+                    now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.123456789Z")
+                    c.sendall(self.frame(json.dumps([{"T": "t", "S": "VOO", "p": 702.5, "s": 10, "c": ["@"], "t": now},
+                                                     {"T": "t", "S": "VOO", "p": 1.0, "s": 1, "c": ["I"], "t": now}])))   # the odd lot must be ignored
+        except (EOFError, OSError):
+            pass
+
+
+class LiveTrades(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.patches = [mock.patch.object(app, "DATA", self.dir.name), mock.patch.object(app, "DB_PATH", os.path.join(self.dir.name, "ledger.db")),
+                        mock.patch.object(app, "in_session", lambda sym, now=None: True)]
+        for p in self.patches:
+            p.start()
+        app.init_db()
+        app._live.clear()
+        self.uid = app.create_user("tester", "x")
+        app.put_doc(self.uid, "trades", "t1", {"symbol": "VOO", "side": "buy", "shares": 1, "price": 690, "date": "2026-10-13"})
+        app.put_doc(self.uid, "config", "main", {"prices": {"VOO": 693.54}, "quotes": {"VOO": {"date": "2026-11-03", "kind": "close", "source": "腾讯财经"}}})
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        app._live.clear()
+        self.dir.cleanup()
+
+    def test_trades_become_live_prices_and_odd_lots_are_ignored(self):
+        import time
+        now = time.time()
+        iso = lambda t: __import__("datetime").datetime.fromtimestamp(t, __import__("datetime").timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.123456789Z")
+        errs = app.handle_alpaca([{"T": "t", "S": "VOO", "p": 700.0, "c": ["@"], "t": iso(now - 1)}, {"T": "t", "S": "VOO", "p": 5.0, "c": ["I"], "t": iso(now)},
+                                  {"T": "error", "code": 406, "msg": "connection limit"}], now)
+        self.assertEqual(errs, ["406 connection limit"])
+        self.assertEqual(app.live_price("VOO", now)[0], 700.0)
+        self.assertIsNone(app.live_price("VOO", now + app.LIVE_FRESH + 5))        # too old: the poll takes over again
+        app.handle_alpaca([{"T": "t", "S": "VOO", "p": 699.0, "c": ["@"], "t": iso(now - 5)}], now)   # older than the one held
+        self.assertEqual(app.live_price("VOO", now)[0], 700.0)
+
+    def test_a_fresh_live_trade_beats_the_poll_and_is_saved_as_live(self):
+        import time
+        app.put_doc(self.uid, "config", "main", {"quotes": {"VOO": {"date": "2026-11-04", "kind": "live", "source": "腾讯财经"}}}, merge=True)
+        app.note_trade("VOO", 701.0, time.time())
+        poll = {"price": 650.0, "date": "2026-11-04", "currency": "USD", "name": "VOO", "code": "VOO", "kind": "live"}
+        with mock.patch.object(app, "quotes", lambda syms: ({"VOO": poll}, {})), mock.patch.object(app, "in_session", lambda sym, now=None: True):
+            self.assertEqual(app.refresh_quotes(self.uid), {})                    # the poll's 650 is not written over the live 701
+        app.save_live()
+        cfg = app.get_doc(self.uid, "config", "main")
+        self.assertEqual((cfg["prices"]["VOO"], cfg["quotes"]["VOO"]["kind"], cfg["quotes"]["VOO"]["source"]), (701.0, "live", "Alpaca IEX"))
+
+    def test_the_client_logs_in_subscribes_and_applies_trades(self):
+        import time
+        srv = FakeAlpaca()
+        app.set_meta("alpaca_key", "K")
+        app.set_meta("alpaca_secret", "S")
+        t = threading.Thread(target=app.alpaca_loop, kwargs={"host": "127.0.0.1", "path": "/", "port": srv.port, "tls": False, "retry": 1}, daemon=True)
+        with mock.patch.object(app, "LIVE_SAVE", 0.2):
+            t.start()
+            for _ in range(60):
+                if app.live_price("VOO"):
+                    break
+                time.sleep(0.1)
+            self.assertIsNotNone(app.live_price("VOO"))
+            self.assertEqual(app.live_price("VOO")[0], 702.5)                     # the odd lot at 1.0 did not replace it
+            time.sleep(0.5)
+        self.assertEqual(srv.got[0], {"action": "auth", "key": "K", "secret": "S"})
+        self.assertEqual(srv.got[1], {"action": "subscribe", "trades": ["VOO"]})
+        self.assertEqual(app.get_doc(self.uid, "config", "main")["prices"]["VOO"], 702.5)
+
+    def test_a_refused_login_is_an_error_not_a_hang(self):
+        srv = FakeAlpaca(auth_ok=False)
+        ws = app.WebSocket("127.0.0.1", "/", srv.port, False)
+        with self.assertRaises(PermissionError):
+            app.alpaca_session(ws, "K", "bad")
+
+    def test_the_push_stream_carries_live_quotes(self):
+        import time
+        app.note_trade("VOO", 703.0, time.time())
+        f = EventStream.Fake()
+        with mock.patch.object(app, "EVENTS_MAX", 0.6), mock.patch.object(app, "EVENTS_POLL", 0.05):
+            app.Handler.stream_events(f, self.uid)
+        out = f.out.decode()
+        self.assertIn("event: quote", out)
+        self.assertIn('"VOO": [703.0', out)
