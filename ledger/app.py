@@ -577,6 +577,34 @@ def sina_quote(sym):
     return {"price": price, "date": at.date().isoformat()}
 
 
+def sina_quotes(symbols):
+    """Latest US prices for several stocks in one Sina request, as {sym: {price, date, currency, name, code, kind: "live"}}.
+    Sina is the fastest free source (about 4 s behind the trade, Tencent about 10 s). A stock Sina does not answer is left out,
+    and any failure gives {}: the caller then asks Tencent."""
+    out = {}
+    if not symbols:
+        return out
+    try:
+        text = fetch("https://hq.sinajs.cn/list=" + ",".join("gb_" + s.lower().replace(".", "$") for s in symbols), referer="https://finance.sina.com.cn/")
+        by_code = {}
+        for line in text.split(";"):
+            if '="' in line:
+                key, val = line.strip().split('="', 1)
+                by_code[key.rsplit("gb_", 1)[-1]] = val.rstrip('"').split(",")
+        for s in symbols:
+            f = by_code.get(s.lower().replace(".", "$"))
+            try:
+                price = float(f[1])
+                at = dt.datetime.strptime(f[3], "%Y-%m-%d %H:%M:%S").replace(tzinfo=ZoneInfo("Asia/Shanghai")).astimezone(ZoneInfo("America/New_York"))
+            except Exception:
+                continue
+            if price > 0:
+                out[s] = {"price": price, "date": at.date().isoformat(), "currency": "USD", "name": "", "code": s, "kind": "live", "source": "新浪财经"}
+    except Exception:
+        return {}
+    return out
+
+
 def nasdaq_quote(sym):
     """Last sale from Nasdaq's quote service as {price, date}, or None when it does not know the symbol."""
     for kind in ("stocks", "etf"):
@@ -988,7 +1016,9 @@ def refresh_quotes(uid, now=None):
     live = [s for s in symbols if in_session(s, now) or s in was_live]  # a stock whose session just ended gets its close once
     if not live:
         return {}
-    q, errs = safe_quotes(live)
+    fast = sina_quotes([s for s in live if not is_hk(s) and in_session(s, now) and not live_price(s)])   # US stocks in session: Sina first
+    q, errs = safe_quotes([s for s in live if s not in fast])    # the rest, and what Sina did not answer: Tencent
+    q.update(fast)
     for s in [s for s in q if live_price(s)]:   # a live trade of the last seconds is newer than the poll
         del q[s]
     for s in [s for s in errs if not is_hk(s)]:   # Tencent did not give it: the backups
@@ -1235,7 +1265,9 @@ class WebSocket:
                 raise EOFError("websocket closed by the server")
             if op == 0x9:
                 self._send(0xA, payload)
-            elif op in (0x0, 0x1):
+            if op not in (0x0, 0x1):
+                started = False   # a ping or pong is not part of a text message: silence after it is only an idle line
+            else:
                 text += payload
                 if b0 & 0x80:
                     return text.decode("utf-8", "replace")

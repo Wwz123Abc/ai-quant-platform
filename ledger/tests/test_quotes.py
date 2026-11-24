@@ -13,6 +13,7 @@ spec = importlib.util.spec_from_file_location("ledger_app", Path(__file__).resol
 app = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(app)
 
+REAL_SINA_QUOTES = app.sina_quotes   # the setUps below replace it with a stub
 LIVE = {"price": 701.25, "date": "2026-11-04", "currency": "USD", "name": "VOO", "code": "VOO.AM", "kind": "live"}
 
 
@@ -20,7 +21,8 @@ class RefreshQuotes(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.patches = [mock.patch.object(app, "DATA", self.dir.name),
-                        mock.patch.object(app, "DB_PATH", os.path.join(self.dir.name, "ledger.db"))]
+                        mock.patch.object(app, "DB_PATH", os.path.join(self.dir.name, "ledger.db")),
+                        mock.patch.object(app, "sina_quotes", lambda syms: {})]   # no network; Sina is tried first, so these tests see Tencent
         for p in self.patches:
             p.start()
         app.init_db()
@@ -32,6 +34,28 @@ class RefreshQuotes(unittest.TestCase):
         for p in self.patches:
             p.stop()
         self.dir.cleanup()
+
+    def test_sina_answers_first_and_tencent_is_only_asked_for_what_it_left(self):
+        asked = []
+        sina = lambda syms: {s: {**LIVE, "price": 705.0, "source": "新浪财经"} for s in syms if s == "VOO"}
+        with mock.patch.object(app, "sina_quotes", sina), mock.patch.object(app, "in_session", lambda sym, now=None: True), \
+                mock.patch.object(app, "quotes", lambda syms: (asked.append(list(syms)) or {}, {})):
+            self.assertEqual(app.refresh_quotes(self.uid), {"VOO": 705.0})
+        self.assertEqual(self.price()[1]["source"], "新浪财经")
+        self.assertEqual(asked, [[]])                                         # Tencent had nothing left to answer
+
+    def test_when_sina_is_down_tencent_takes_over(self):
+        self.assertEqual(self.refresh(LIVE), {"VOO": 701.25})                 # sina_quotes is stubbed to {} here
+        self.assertEqual(self.price()[1]["source"], "腾讯财经")
+
+    def test_sina_batch_parses_prices_and_skips_junk(self):
+        text = 'var hq_str_gb_voo="VOO,701.25,0.1,2026-11-24 22:31:05,0";\nvar hq_str_gb_xx="";\n'
+        with mock.patch.object(app, "fetch", lambda url, **kw: text):
+            out = REAL_SINA_QUOTES(["VOO", "XX"])
+        self.assertEqual(list(out), ["VOO"])
+        self.assertEqual((out["VOO"]["price"], out["VOO"]["date"], out["VOO"]["kind"]), (701.25, "2026-11-24", "live"))
+        with mock.patch.object(app, "fetch", lambda url, **kw: (_ for _ in ()).throw(OSError("down"))):
+            self.assertEqual(REAL_SINA_QUOTES(["VOO"]), {})
 
     def price(self):
         cfg = app.get_doc(self.uid, "config", "main")
@@ -356,7 +380,8 @@ class LiveTrades(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.patches = [mock.patch.object(app, "DATA", self.dir.name), mock.patch.object(app, "DB_PATH", os.path.join(self.dir.name, "ledger.db")),
-                        mock.patch.object(app, "in_session", lambda sym, now=None: True)]
+                        mock.patch.object(app, "in_session", lambda sym, now=None: True),
+                        mock.patch.object(app, "sina_quotes", lambda syms: {})]
         for p in self.patches:
             p.start()
         app.init_db()
@@ -412,6 +437,21 @@ class LiveTrades(unittest.TestCase):
         self.assertEqual(srv.got[0], {"action": "auth", "key": "K", "secret": "S"})
         self.assertEqual(srv.got[1], {"action": "subscribe", "trades": ["VOO"]})
         self.assertEqual(app.get_doc(self.uid, "config", "main")["prices"]["VOO"], 702.5)
+
+    def test_an_idle_line_after_a_pong_is_not_an_error(self):
+        import socket
+        ws = app.WebSocket.__new__(app.WebSocket)
+        ws.buf, ws.timeout = b"", socket.timeout
+        pong = bytes([0x8A, 0])
+        chunks = [pong]
+
+        class Line:
+            def recv(self, n):
+                if chunks:
+                    return chunks.pop()
+                raise socket.timeout("idle")
+        ws.s = Line()
+        self.assertIsNone(ws.recv())                                          # the pong, then silence: nothing arrived, no exception
 
     def test_a_refused_login_is_an_error_not_a_hang(self):
         srv = FakeAlpaca(auth_ok=False)
