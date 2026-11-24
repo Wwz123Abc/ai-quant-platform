@@ -3,7 +3,7 @@
   "info": {
     "title": "QuantLab API",
     "description": "回测、参数扫描、每日信号和模拟盘。除 /api/health 外，所有接口都需要 `Authorization: Bearer <令牌>`。",
-    "version": "0.22.6"
+    "version": "0.22.7"
   },
   "paths": {
     "/api/health": {
@@ -4374,6 +4374,14 @@
           },
           "valuation": {
             "$ref": "#/components/schemas/Valuation"
+          },
+          "funds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Funds",
+            "description": "持仓里的 ETF（不参与买卖建议，个股分析页不列）"
           },
           "proposals": {
             "items": {

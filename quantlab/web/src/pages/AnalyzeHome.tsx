@@ -34,7 +34,8 @@ const SOURCE: Record<string, string> = { manual: "手动", schedule: "每周二�
 export default function AnalyzeHome({ recent, onPick }: { recent: string[]; onPick: (symbol: string) => void }) {
   const review = useQuery({ queryKey: ["hreview"], queryFn: () => api<HoldingsReview>("/api/holdings/review"), retry: false });
   const runs = useQuery({ queryKey: ["ai-runs", "all"], queryFn: () => api<AiRun[]>("/api/ai/runs?limit=300") });
-  const positions = [...(review.data?.valuation.positions ?? [])].filter((p) => p.shares > 0).sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
+  const funds = new Set(review.data?.funds ?? []); // ETFs have no company report to rate: they are not listed here
+  const positions = [...(review.data?.valuation.positions ?? [])].filter((p) => p.shares > 0 && !funds.has(p.symbol)).sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
   const latest = new Map<string, AiRun>(); // newest finished report per stock
   const running = new Set<string>();
   for (const r of [...(runs.data ?? [])].sort((a, b) => b.id - a.id)) {
@@ -80,7 +81,7 @@ export default function AnalyzeHome({ recent, onPick }: { recent: string[]; onPi
         ) : (
           <p className="empty">{review.isPending ? "正在读取持仓…" : "还没有同步持仓。到“持仓规则”页点“同步账本并检查”后，这里会列出你的持仓。"}</p>
         )}
-        <p className="hint">评级是 AI 的参考意见，不改变按你的规则得出的结论。ETF 和 SGOV 没有每周二的自动研报，只有你手动点过的才有评级。</p>
+        <p className="hint">评级是 AI 的参考意见，不改变按你的规则得出的结论。ETF（如 VOO、QQQM）不在这里列出：它们没有公司财报，也不参与买卖建议。</p>
       </div>
     </>
   );

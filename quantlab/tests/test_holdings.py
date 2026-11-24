@@ -215,6 +215,16 @@ def test_analysis_verdict(monkeypatch):
     assert etf["allowed"] and etf["portfolio"]["max_buy"] == pytest.approx(665) and "不设上限" in etf["checks"][0]["text"]
 
 
+def test_a_review_lists_its_etfs_and_an_older_one_gets_the_list_made_for_it(monkeypatch):
+    from quantlab.core import cn_data
+    monkeypatch.setattr(cn_data, "is_etf", lambda s: s in {"AAA", "CCC"})
+    old = {"valuation": {"positions": [{"symbol": "AAA"}, {"symbol": "BBB"}, {"symbol": "CCC"}]}, "policy": {"uncapped": []}}
+    review._funds_memo.clear()
+    assert review._funds_of(old) == ["AAA", "CCC"]
+    monkeypatch.setattr(cn_data, "is_etf", lambda s: pytest.fail("asked again"))
+    assert review._funds_of(old) == ["AAA", "CCC"]   # remembered: the page is not slowed by a quote request per symbol
+
+
 def test_fundamentals_note(monkeypatch):
     from quantlab.core import cn_data
     from quantlab.errors import DataSourceError
@@ -254,6 +264,7 @@ def test_api(monkeypatch):
     monkeypatch.setattr(cn_data, "is_etf", lambda s: False)
     r = c.post("/api/holdings/review", headers=auth)
     assert r.status_code == 200, r.text
+    assert r.json()["funds"] == []   # no ETF among the holdings here
     pid = r.json()["proposals"][0]["id"]
     assert c.post("/api/holdings/proposals/%d/reject" % pid, json={"note": "不想卖"}, headers=auth).json()["status"] == "rejected"
     a = c.get("/api/analyze/CCC?amount=100", headers=auth)

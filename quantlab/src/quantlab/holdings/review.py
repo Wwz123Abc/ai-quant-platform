@@ -289,6 +289,7 @@ def run(refresh=True, load=None, with_fundamentals=True, check=True):
     rem = reminders(val, pol, load, with_fundamentals, info)
     rem += [{"symbol": c["symbol"], "level": "info" if c["ok"] is None else "warn", "kind": "核对", "text": c["text"]} for c in checks if not c["ok"]]
     review = {"at": now_iso(), "synced": snap.get("synced"), "account": snap.get("account"), "policy": pol,
+              "funds": sorted(fund_symbols({p["symbol"] for p in val["positions"]}, pol)),
               "price_date": min(dates) if dates else None,  # the oldest close the review used
               "valuation": val, "notes": notes, "reminders": rem, "price_check": checks}
     con = connect()
@@ -306,6 +307,17 @@ def run(refresh=True, load=None, with_fundamentals=True, check=True):
         con.close()
 
 
+_funds_memo = {}
+
+
+def _funds_of(review):
+    """The ETFs among an older review's positions (asked of Tencent once per set of symbols, then remembered)."""
+    syms = tuple(sorted(p["symbol"] for p in review["valuation"]["positions"]))
+    if syms not in _funds_memo:
+        _funds_memo[syms] = sorted(fund_symbols(syms, review["policy"]))
+    return _funds_memo[syms]
+
+
 PCOLS = ["id", "review_id", "symbol", "side", "shares", "price", "value", "reason", "basis", "status", "decided_at", "note"]
 
 
@@ -318,6 +330,8 @@ def latest(con=None):
             return None
         review = json.loads(r[1])
         review["id"] = r[0]
+        if "funds" not in review:   # a review made before the list existed
+            review["funds"] = _funds_of(review)
         review["proposals"] = [dict(zip(PCOLS, x, strict=True)) for x in con.execute(
             "SELECT %s FROM proposals WHERE review_id = ? ORDER BY side DESC, symbol" % ", ".join(PCOLS), (r[0],))]
         return review

@@ -1426,6 +1426,11 @@ export interface components {
             account: string | null;
             policy: components["schemas"]["Policy"];
             valuation: components["schemas"]["Valuation"];
+            /**
+             * Funds
+             * @description 持仓里的 ETF（不参与买卖建议，个股分析页不列）
+             */
+            funds?: string[];
             /** Proposals */
             proposals: components["schemas"]["Proposal"][];
             /** Notes */

@@ -86,6 +86,7 @@ class Review(BaseModel):
     account: str | None
     policy: Policy
     valuation: Valuation
+    funds: list[str] = Field(default_factory=list, description="持仓里的 ETF（不参与买卖建议，个股分析页不列）")
     proposals: list[Proposal]
     notes: list[str]
     reminders: list[Reminder]
