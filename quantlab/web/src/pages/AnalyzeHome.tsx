@@ -51,7 +51,7 @@ export default function AnalyzeHome({ recent, onPick }: { recent: string[]; onPi
         </div>
       ) : null}
       <div className="card">
-        <h2>我的持仓<small className="hint">点一行分析这只股票，AI 研报同时开始生成（已是最新收盘的不重复收费）</small></h2>
+        <h2>我的持仓<small className="hint">点一行只看这只股票的分析和已有的 AI 研报，不会自动花钱</small></h2>
         {positions.length ? (
           <div className="table-wrap">
             <table>

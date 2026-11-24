@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { type AiRun, type AiStatus, api, post } from "../api/client";
 import { AiReport, RATING, STATUS, yuan } from "../components/AiReport";
 import { ErrorBox, Stat } from "../components/ui";
 
 /** The AI report of one stock inside the stock analysis: the newest finished report with its summary, a button to make a new one
- *  (at most one per stock per close, and only when you press it), and what an unfinished run is doing. `closeDate` is the date of
+ *  (at most one per stock per close, and only when you press it and confirm: opening a stock never starts one), and what an unfinished run is doing. `closeDate` is the date of
  *  the latest close the analysis above was computed on. */
 export default function AiPanel({ symbol, closeDate, onLabel }: { symbol: string; closeDate: string | null; onLabel?: (s: string) => void }) {
   const qc = useQueryClient();
@@ -38,21 +38,14 @@ export default function AiPanel({ symbol, closeDate, onLabel }: { symbol: string
   const upToDate = done != null && closeDate != null && done.trade_date >= closeDate;
   const blocked = !ready || create.isPending || !!pending || upToDate;
   const run = detail.data;
-  // pressing 分析 starts the AI report too: once per analysis, and only when there is nothing running and no report for this close yet
   // the tab title says where the report stands: running, or the rating of the newest one
   const label = pending ? "生成中" : create.isPending ? "提交中" : done?.rating ? RATING[done.rating] ?? done.rating : "";
   useEffect(() => { onLabel?.(label); }, [label]); // eslint-disable-line react-hooks/exhaustive-deps
-  const autoStarted = useRef(false);
-  useEffect(() => {
-    if (autoStarted.current || !runs.isSuccess || !st) return;
-    autoStarted.current = true;
-    if (ready && !pending && !upToDate) create.mutate();
-  }, [runs.isSuccess, st]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="card">
       <h2>AI 研报</h2>
-      <p className="hint">多个 AI 角色读完这页的数据后写的分析和评级，点“分析”时同时生成，同一收盘日只生成一次。评级只作参考，不改变按你的规则得出的结论。</p>
+      <p className="hint">多个 AI 角色读完这页的数据后写的分析和评级，只在你点下面的按钮并确认后才生成（要花钱），同一收盘日只生成一次。评级只作参考，不改变按你的规则得出的结论。</p>
       {st && !st.available ? <div className="notice">没有安装 AI 组件。</div> : null}
       {st && st.available && !st.configured ? <div className="notice">还没有配置大模型密钥（DEEPSEEK_API_KEY）。</div> : null}
       {done ? (
@@ -70,7 +63,7 @@ export default function AiPanel({ symbol, closeDate, onLabel }: { symbol: string
       ) : null}
       {failed ? <div className="error">上一次分析失败：{failed.error ?? "没有说明原因"}（失败的不收费）</div> : null}
       <div style={{ margin: "10px 0" }}>
-        <button onClick={() => create.mutate()} disabled={blocked}>
+        <button onClick={() => { if (window.confirm(`为 ${symbol} 生成新的 AI 研报？要花约 ¥0.9。`)) create.mutate(); }} disabled={blocked}>
           {pending ? "分析中…" : upToDate ? `已是最新（${done?.trade_date} 收盘，同一天只分析一次）` : done ? "按最新收盘更新 AI 研报（约 ¥0.9，几分钟）" : "生成 AI 研报（约 ¥0.9，几分钟）"}
         </button>
         <ErrorBox error={create.error ?? runs.error ?? detail.error} />

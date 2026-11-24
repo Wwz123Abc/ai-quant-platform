@@ -200,7 +200,7 @@ export default function Analyze() {
               </div>
             </>
           ) : null}
-          {/* always mounted, so the AI report starts with the analysis even while another tab is showing */}
+          {/* always mounted, so the tab label shows the report's state even while another tab is showing; it never starts a run by itself */}
           <div hidden={tab !== "ai"}>
             <AiPanel key={`${r.symbol}-${run.submittedAt}`} symbol={r.symbol} closeDate={r.technical.date ?? null} onLabel={setAiLabel} />
           </div>
