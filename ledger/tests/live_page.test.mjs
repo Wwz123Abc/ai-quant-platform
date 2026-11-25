@@ -12,6 +12,12 @@ test("the first script leaves the page's own data alone", () => {
   assert.match(shim, /window\.ledgerLive\(/);
 });
 
+test("the page tells market data from own records the way the server does", () => {
+  const py = readFileSync(new URL("../app.py", import.meta.url), "utf8");
+  const server = [...py.match(/^SHARED_COLLS = \{([^}]*)\}/m)[1].matchAll(/"(\w+)"/g)].map((m) => m[1]).sort();
+  assert.deepEqual(shim.match(/const SHARED = .*\((history[|\w]*)\)/)[1].split("|").sort(), server);
+});
+
 test("live trades are applied where the prices live", () => {
   assert.match(page, /const state = /);
   assert.match(page, /liveOver = \{\}/);

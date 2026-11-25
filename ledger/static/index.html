@@ -769,11 +769,17 @@ body::before {
     try { const j = await api("GET", s.url); s.fn(s.kind === "c" ? collSnap(j.docs) : docSnap(j)); }
     catch (e) { if (s.err) s.err(e); }
   }
+  // The version is "<market data>-<own records>". Only the side that moved is read again: during a session the stored prices change
+  // every few seconds, and the closes (the bulk of the download) do not.
+  const SHARED = /^\/api\/[cd]\/(history|candles|watch|actions|checks)\b/;
   let version = null;
   async function poll(force) {
     try {
       const v = (await api("GET", "/api/version")).version;
-      if (force || v !== version) { version = v; await Promise.all(subs.map(pull)); }
+      if (!force && v === version) return;
+      const [market, own] = v.split("-"), [oldMarket, oldOwn] = (version || "-").split("-");
+      version = v;
+      await Promise.all(subs.filter((s) => force || (SHARED.test(s.url) ? market !== oldMarket : own !== oldOwn)).map(pull));
     } catch (e) { /* the next poll retries */ }
   }
   setInterval(() => { if (!document.hidden) poll(); }, 3000);
