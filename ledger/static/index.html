@@ -779,25 +779,11 @@ body::before {
   setInterval(() => { if (!document.hidden) poll(); }, 3000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
   // the server pushes a line whenever the data changes: reload at once instead of waiting for the next poll (which stays as the fallback)
-  // live trades (Alpaca) come as "quote" events, {symbol: [price, trade time]}: the prices are updated in place and the page redrawn at most
-  // every 0.4 s, with nothing reloaded. A reload of the stored prices keeps them for 30 s (liveOver) so it cannot show an older price.
-  const liveOver = {};
-  let liveTimer = null;
-  const applyLive = (q) => {
-    let any = false;
-    for (const s of Object.keys(q)) {
-      if (!(s in state.prices) || !(Number(q[s][0]) > 0)) continue;
-      state.prices[s] = Number(q[s][0]);
-      state.quotes[s] = Object.assign({}, state.quotes[s], { kind: "live", date: todayUS(), source: "Alpaca IEX" });
-      liveOver[s] = { p: state.prices[s], at: Date.now() };
-      any = true;
-    }
-    if (any && !liveTimer) liveTimer = setTimeout(() => { liveTimer = null; state.updatedAt = new Date().toISOString(); render(); }, 400);
-  };
   try {
     const es = new EventSource("/api/events");
     es.onmessage = () => { if (!document.hidden) poll(); };
-    es.addEventListener("quote", (e) => { try { applyLive(JSON.parse(e.data)); } catch (err) { /* a bad line is skipped */ } });
+    // live trades go to the page script below, which owns the prices (window.ledgerLive)
+    es.addEventListener("quote", (e) => { try { if (window.ledgerLive) window.ledgerLive(JSON.parse(e.data)); } catch (err) { console.error(err); } });
   } catch (e) { /* the poll above still runs */ }
   const after = async (p) => { const r = await p; await poll(true); return r; };
   const enc = encodeURIComponent;
@@ -2776,6 +2762,29 @@ TAL|好未来|TAL Education
     state.histReady = true;
     render();
   }
+  // live trades (Alpaca) come as "quote" events, {symbol: [price, trade time]}: the prices are updated in place, with nothing reloaded.
+  // The page redraws at once, then at most every LIVE_DRAW ms, and waits while a button is held down so the redraw cannot swallow
+  // a click. A reload of the stored prices keeps the live ones for 30 s (liveOver) so it cannot show an older price.
+  const LIVE_DRAW = 200, liveOver = {};
+  let liveTimer = null, liveDrawn = 0, pressedAt = 0;
+  addEventListener("pointerdown", () => { pressedAt = Date.now(); }, true);
+  for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, () => { pressedAt = 0; }, true);
+  function drawLive() {
+    if (Date.now() - pressedAt < 1000) { liveTimer = setTimeout(drawLive, 50); return; }
+    liveTimer = null; liveDrawn = Date.now(); state.updatedAt = new Date().toISOString(); render();
+  }
+  window.ledgerLive = (q) => {
+    let any = false;
+    for (const s of Object.keys(q)) {
+      if (!(s in state.prices) || !(Number(q[s][0]) > 0)) continue;
+      state.prices[s] = Number(q[s][0]);
+      state.quotes[s] = Object.assign({}, state.quotes[s], { kind: "live", date: todayUS(), source: "Alpaca IEX" });
+      liveOver[s] = { p: state.prices[s], at: Date.now() };
+      any = true;
+    }
+    if (any && !liveTimer) liveTimer = setTimeout(drawLive, Math.max(0, liveDrawn + LIVE_DRAW - Date.now()));
+  };
+
   function applyConfig(snap) {
     if (!snap.exists) return;
     const c = snap.data() || {};

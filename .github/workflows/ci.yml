@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: "3.12"  # the server's version; the ledger uses the standard library only
       - name: Bookkeeping rules (moving average cost, dividends, splits)
-        run: node --test ledger/tests/calc.test.mjs
+        run: node --test ledger/tests/calc.test.mjs ledger/tests/live_page.test.mjs
       - name: Server unit tests (price cross-check)
         run: python -m unittest discover -s ledger/tests -p "test_*.py"
       - name: Read-only key, end to end

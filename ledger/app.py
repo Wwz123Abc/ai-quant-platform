@@ -77,6 +77,7 @@ MAX_DOCS = 5000          # records per account
 REFRESH_GAP = 30         # seconds between two refreshes of one account
 QUOTE_EVERY = 5          # seconds between automatic price updates while a market is open
 EVENTS_MAX, EVENTS_BEAT, EVENTS_POLL, EVENTS_SLOTS = 600, 15, 0.25, 20   # push stream: lifetime, idle comment, version check, parallel streams
+EVENTS_LIVE = 0.05       # live trades are in memory, so the stream looks for them far more often than it reads the version
 _event_slots = threading.BoundedSemaphore(EVENTS_SLOTS)
 RESET_HOURS = 24
 HK, NY = ZoneInfo("Asia/Hong_Kong"), ZoneInfo("America/New_York")
@@ -1466,7 +1467,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             version = lambda: "%s-%s" % (get_meta("version:0") or "0", get_meta("version:%d" % uid) or "0")
             last, now, sent = None, time.time(), {}
-            end, beat = now + EVENTS_MAX, now
+            end, beat, check = now + EVENTS_MAX, now, now
             while time.time() < end:
                 fresh = {s: x for s, x in live_snapshot().items() if sent.get(s) != x}
                 if fresh:   # live trades, pushed as they come: the page updates the prices without reloading anything
@@ -1474,7 +1475,9 @@ class Handler(BaseHTTPRequestHandler):
                     beat = time.time()
                     self.wfile.write(("event: quote\ndata: %s\n\n" % json.dumps({s: list(x) for s, x in fresh.items()})).encode())
                     self.wfile.flush()
-                v = version()
+                v = last
+                if time.time() >= check:
+                    check, v = time.time() + EVENTS_POLL, version()
                 if v != last:
                     last, beat = v, time.time()
                     self.wfile.write(("data: %s\n\n" % v).encode())
@@ -1483,7 +1486,7 @@ class Handler(BaseHTTPRequestHandler):
                     beat = time.time()
                     self.wfile.write(b": \n\n")
                     self.wfile.flush()
-                time.sleep(EVENTS_POLL)
+                time.sleep(EVENTS_LIVE)
         except OSError:   # the page went away
             pass
         finally:
