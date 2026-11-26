@@ -403,14 +403,10 @@ body { background: linear-gradient(var(--paper-a), var(--paper-b)) fixed; }
 @media (min-width: 700px) { .ink-mist { animation: ink-mist 18s linear infinite alternate; } }
 @keyframes ink-mist { to { transform: translateX(12%); } }
 .wrap { position: relative; z-index: 1; }
-.motto { margin: 0; color: var(--muted); font-size: 22px; letter-spacing: .3em; }
-.motto-side { display: none; }
-@media (min-width: 1240px) {
-  .motto-top { display: none; }
-  .motto-side { display: block; position: fixed; z-index: 1; left: calc(50% - 460px - 110px); top: 120px; writing-mode: vertical-rl; font-size: 30px; letter-spacing: .5em; color: var(--muted); }
-}
 .wrap > header { margin-bottom: -20px; }
 .rules { margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--glass-edge); border-radius: 10px; background: var(--glass); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.rules-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; }
+.rules-motto { color: var(--muted); font-size: 18px; letter-spacing: .3em; }
 .rules b { font-size: 13px; color: var(--muted); letter-spacing: .15em; }
 .rules ul { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 15px; }
 .rules li::before { content: "◆ "; color: var(--accent); font-size: 10px; vertical-align: 2px; }
@@ -491,7 +487,6 @@ body::before {
 <g style="fill:var(--m3);fill-opacity:.85"><ellipse cx="128" cy="251" rx="5" ry="3.2"/><ellipse cx="138" cy="250" rx="4" ry="3.6"/><ellipse cx="147" cy="252" rx="3.4" ry="2.8"/><ellipse cx="486" cy="240" rx="5" ry="3.4"/><ellipse cx="496" cy="239" rx="4" ry="3.8"/><ellipse cx="505" cy="241" rx="3.2" ry="2.6"/><ellipse cx="690" cy="258" rx="4.6" ry="3"/><ellipse cx="699" cy="257" rx="3.6" ry="3.2"/></g></svg>
 <svg class="ink-birds" viewBox="0 0 80 40" fill="none" stroke-linecap="round" style="stroke:var(--m3)" stroke-width="1.4"><path d="M6 20 Q12 12 18 20 Q24 12 30 20"/><path d="M40 10 Q45 4 50 10 Q55 4 60 10"/><path d="M52 30 Q56 25 60 30 Q64 25 68 30"/></svg>
 <div class="ink-mist"></div></div>
-<p class="motto motto-side" aria-hidden="true">和时间做朋友</p>
 <div class="wrap">
   <header>
     <div class="title"><h1>投资</h1><details class="help"><summary aria-label="这个页面怎么用">?</summary><div class="help-body"><p>每一笔买卖记在这里，持仓成本和盈亏自动算好。</p><p>默认以美元记账（港股成交按港元记，再折成美元）。绿涨红跌。</p><p>点“刷新数据”会从腾讯财经和新浪财经取最新价格、收盘价和汇率，几秒完成。</p></div></details></div>
@@ -500,11 +495,10 @@ body::before {
       <button class="navlink" type="button" id="refreshBtn">↻ 刷新数据</button>
     </div>
     <p class="status" id="status">正在读取记录…</p>
-    <p class="motto motto-top">和时间做朋友</p>
   </header>
 
   <section class="rules" aria-label="投资纪律">
-    <b>投资纪律</b>
+    <div class="rules-head"><b>投资纪律</b><span class="rules-motto">和时间做朋友</span></div>
     <ul><li>计划先行，拒绝盘中冲动</li><li>分批建仓，稳健布局</li><li>大涨不追，逢低吸纳</li></ul>
   </section>
 
