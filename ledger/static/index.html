@@ -410,6 +410,10 @@ body { background: linear-gradient(var(--paper-a), var(--paper-b)) fixed; }
   .motto-side { display: block; position: fixed; z-index: 1; left: calc(50% - 460px - 110px); top: 120px; writing-mode: vertical-rl; font-size: 30px; letter-spacing: .5em; color: var(--muted); }
 }
 .wrap > header { margin-bottom: -20px; }
+.rules { margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--glass-edge); border-radius: 10px; background: var(--glass); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.rules b { font-size: 13px; color: var(--muted); letter-spacing: .15em; }
+.rules ul { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 15px; }
+.rules li::before { content: "◆ "; color: var(--accent); font-size: 10px; vertical-align: 2px; }
 /* Frosted glass: the white boxes are see-through and blur what is behind them, so the ink background shows and the text stays readable. */
 :root { --glass: rgba(255, 255, 255, .5); --glass-soft: rgba(255, 255, 255, .38); --glass-edge: rgba(255, 255, 255, .55); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --glass: rgba(25, 33, 42, .5); --glass-soft: rgba(25, 33, 42, .38); --glass-edge: rgba(255, 255, 255, .08); } }
@@ -498,6 +502,11 @@ body::before {
     <p class="status" id="status">正在读取记录…</p>
     <p class="motto motto-top">和时间做朋友</p>
   </header>
+
+  <section class="rules" aria-label="投资纪律">
+    <b>投资纪律</b>
+    <ul><li>计划先行，拒绝盘中冲动</li><li>分批建仓，稳健布局</li><li>大涨不追，逢低吸纳</li></ul>
+  </section>
 
   <section class="quote" id="quoteBox" aria-label="我的股票组合行情" hidden>
     <div class="q-top"><span><b>我的股票组合</b> <span id="qCount"></span></span><span class="q-tag" id="qTag"></span></div>
