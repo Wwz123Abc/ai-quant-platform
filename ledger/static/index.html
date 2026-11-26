@@ -359,19 +359,19 @@ footer p { margin: 0 0 6px; }
   /* Holdings as cards: symbol and unrealized P&L, then shares and average cost, then price and the day's change */
   #holdings { min-width: 0; }
   #holdings thead { display: none; }
-  #holdings tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "sym pnl" "qty avg" "px day"; gap: 10px 12px; padding: 12px; border-bottom: 1px solid var(--line); }
+  #holdings tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "sym pnl" "qty avg" "px val"; gap: 10px 12px; padding: 12px; border-bottom: 1px solid var(--line); }
   #holdings tbody tr:last-child { border-bottom: 0; }
   #holdings tbody td { border: 0; padding: 0; white-space: normal; text-align: left; }
   #holdings td.sym { grid-area: sym; }
   #holdings td:nth-child(2) { grid-area: qty; }
   #holdings td:nth-child(3) { grid-area: avg; }
   #holdings td:nth-child(4) { grid-area: px; }
-  #holdings td:nth-child(5) { grid-area: day; }
+  #holdings td:nth-child(5) { grid-area: val; }
   #holdings td:nth-child(6) { grid-area: pnl; text-align: right; font-weight: 500; }
   #holdings td:nth-child(2)::before { content: "持有股数"; }
   #holdings td:nth-child(3)::before { content: "平均成本"; }
   #holdings td:nth-child(4)::before { content: "现价"; }
-  #holdings td:nth-child(5)::before { content: "当日涨跌"; }
+  #holdings td:nth-child(5)::before { content: "现值"; }
   #holdings td::before { display: block; margin-bottom: 2px; font-family: var(--f-body); font-size: 12px; font-weight: 400; color: var(--muted); }
   #holdings td.empty, #log td.empty { grid-column: 1 / -1; text-align: center; padding: 20px 4px; }
   #holdings td.empty::before { content: none; }
@@ -537,7 +537,7 @@ body::before {
     </div>
     <div class="hold-scroll">
       <table id="holdings">
-        <thead><tr><th>代码</th><th class="num">持有股数</th><th class="num">平均成本</th><th class="num">现价</th><th class="num">当日涨跌</th><th class="num">浮动盈亏</th></tr></thead>
+        <thead><tr><th>代码</th><th class="num">持有股数</th><th class="num">平均成本</th><th class="num">现价</th><th class="num">现值</th><th class="num">浮动盈亏</th></tr></thead>
         <tbody><tr><td colspan="6" class="empty">正在读取持仓…</td></tr></tbody>
       </table>
     </div>
@@ -1389,15 +1389,11 @@ TAL|好未来|TAL Education
         const qt = state.quotes[s.symbol];
         const cap = !(px > 0) ? "等待收盘价" : qt && qt.date ? (qt.source === "手动" ? "手动填写 " + md(qt.date) : md(qt.date) + (qt.kind === "open" ? " 开盘" : qt.kind === "live" ? " 盘中" : " 收盘") +
           (qt.source && qt.source !== "腾讯财经" ? " · " + esc(qt.source) : "") + (checkBad(s.symbol) ? ' · <span class="down">核对不一致</span>' : "")) : "";
-        // today's change counts what was bought or sold since the previous close: a share bought today starts at its buy price
-        const day = px > 0 ? dayOf(s.symbol, s.shares, px, qt && qt.date) : null;
-        const dayCell = day && day.base > 0
-          ? '<span class="' + tone(day.amount) + '">' + pct((day.amount / day.base) * 100) + "</span><small>" + signed(day.amount, s.ccy) + (day.traded ? '<span class="cap">含当日买卖</span>' : "") + "</small>"
-          : '<span class="muted">—</span>';
+        const valCell = px > 0 ? money(px * s.shares, s.ccy) + usdCap(px * s.shares, s.ccy) : '<span class="muted">—</span>';
         const share = px <= 0 ? ""
           : stockTotal > 0 ? '<span class="cap">占股票 ' + nf2.format((toUSD(px * s.shares, s.ccy) / stockTotal) * 100) + "%</span>" : "";
         return "<tr>" + symCell(s.symbol) + '<td class="num">' + nfQ.format(s.shares) + share + '</td><td class="num">' + price(avg, s.ccy) +
-          '</td><td class="num">' + (px > 0 ? price(px, s.ccy) : '<span class="muted">—</span>') + (cap ? '<span class="cap">' + cap + "</span>" : "") + '</td><td class="num">' + dayCell + '</td><td class="num">' + uCell + "</td></tr>";
+          '</td><td class="num">' + (px > 0 ? price(px, s.ccy) : '<span class="muted">—</span>') + (cap ? '<span class="cap">' + cap + "</span>" : "") + '</td><td class="num">' + valCell + '</td><td class="num">' + uCell + "</td></tr>";
       }).join("");
     }
     const w = $("#warn");
