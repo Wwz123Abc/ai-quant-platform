@@ -288,3 +288,14 @@ test("SGOV's monthly interest is credited from market data, net of nothing, and 
   assert.equal(C.autoDividends(recs, actions, ["VOO"], "2026-11-09").length, 0);                                     // only the symbols asked for
   near(C.holdings(recs.concat(got)).SGOV.dividends, 9.86 + 6.01);                                                  // and they count as income
 });
+
+test("the intraday line follows the live price: a new minute is added while trading, never past the close", () => {
+  const pts = [[600, 10], [660, 11]];
+  const tail = (...a) => JSON.parse(JSON.stringify(C.liveTail(...a)));
+  assert.deepEqual(tail(pts, 12, 0, 900), [[600, 10], [660, 12]]);                  // closed: the last point takes the price
+  assert.deepEqual(tail(pts, 12, 700, 900), [[600, 10], [660, 12]]);                // still the same minute
+  assert.deepEqual(tail(pts, 12, 805, 900), [[600, 10], [660, 11], [780, 12]]);     // a newer minute
+  assert.deepEqual(tail(pts, 12, 5000, 900), [[600, 10], [660, 11], [900, 12]]);    // not past the close
+  assert.deepEqual(tail(pts, 0, 805, 900), pts);                                    // no price: unchanged
+  assert.deepEqual(tail([], 12, 805, 900), []);
+});

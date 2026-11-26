@@ -600,7 +600,7 @@ def sina_quotes(symbols):
             except Exception:
                 continue
             if price > 0:
-                out[s] = {"price": price, "date": at.date().isoformat(), "currency": "USD", "name": "", "code": s, "kind": "live", "source": "新浪财经"}
+                out[s] = {"price": price, "date": at.date().isoformat(), "currency": "USD", "name": "", "code": s, "kind": "live", "source": "新浪财经", "ts": at.timestamp()}
     except Exception:
         return {}
     return out
@@ -1017,11 +1017,13 @@ def refresh_quotes(uid, now=None):
     live = [s for s in symbols if in_session(s, now) or s in was_live]  # a stock whose session just ended gets its close once
     if not live:
         return {}
-    fast = sina_quotes([s for s in live if not is_hk(s) and in_session(s, now) and not live_price(s)])   # US stocks in session: Sina first
+    fast = sina_quotes([s for s in live if not is_hk(s) and in_session(s, now)])   # US stocks in session: Sina first
+    for s, x in fast.items():
+        note_poll(s, x)                                          # newer than the last live trade: to open pages at once
     q, errs = safe_quotes([s for s in live if s not in fast])    # the rest, and what Sina did not answer: Tencent
     q.update(fast)
-    for s in [s for s in q if live_price(s)]:   # a live trade of the last seconds is newer than the poll
-        del q[s]
+    for s in [s for s in q if (t := live_price(s)) and t[:2] != (q[s]["price"], q[s].get("ts"))]:
+        del q[s]                                                 # the live price held is another, newer one
     for s in [s for s in errs if not is_hk(s)]:   # Tencent did not give it: the backups
         x = backup_quote(s)
         if x:
@@ -1118,16 +1120,19 @@ def fill_missing(uid, now=None):
 
 
 # ---------------------------------------------------------------- live trades from Alpaca (IEX feed, WebSocket)
-# Tencent is polled every few seconds; Alpaca pushes each trade as it happens. While a trade is fresh it beats the poll, is pushed to
-# open pages at once (server-sent event "quote") and is saved to the account's prices every LIVE_SAVE seconds. Without a key
-# (python3 app.py alpaca-key) none of this runs and the page works as before.
+# Sina and Tencent are polled every few seconds; Alpaca pushes each trade of one exchange (IEX) as it happens. Whichever price has the
+# newer trade time is the live one: it is pushed to open pages at once (server-sent event "quote") and kept in the account's prices
+# (Alpaca's every LIVE_SAVE seconds). A stock that seldom trades on IEX is so carried by the poll. Without a key
+# (python3 app.py alpaca-key) only the polls feed it.
 LIVE_FRESH, LIVE_SAVE, LIVE_MAX = 20, 10, 30   # a trade this recent (s) beats the poll; save every; the free plan allows 30 symbols
 LIVE_SKIP = {"I", "T", "U", "Z"}               # odd lots, extended hours, out of sequence: they do not move the last price
-_live, _live_lock, _lags = {}, threading.Lock(), []   # sym -> (price, trade epoch seconds); recent trade-to-server delays
+POLL_MARGIN, SLOW = 3, 2.0   # s a polled price must be newer than an Alpaca trade to replace it; the log counts delays above SLOW
+STREAM = "Alpaca IEX"
+_live, _live_lock, _lags = {}, threading.Lock(), []   # sym -> (price, trade epoch seconds, source); trade-to-server delays not yet logged
 
 
 def live_price(sym, now=None):
-    """(price, trade time) of a live trade not older than LIVE_FRESH seconds, else None."""
+    """(price, trade time, source) of a live price not older than LIVE_FRESH seconds, else None."""
     with _live_lock:
         x = _live.get(sym)
     return x if x and (now or time.time()) - x[1] <= LIVE_FRESH else None
@@ -1145,10 +1150,35 @@ def note_trade(sym, price, ts, now=None):
     with _live_lock:
         if sym in _live and ts < _live[sym][1]:
             return False
-        _live[sym] = (price, ts)
+        _live[sym] = (price, ts, STREAM)
         _lags.append(now - ts)
-        del _lags[:-200]
+        del _lags[:-20000]
     return True
+
+
+def note_poll(sym, quote, now=None):
+    """Takes a polled quote as the symbol's live price when it carries a trade time clearly newer than the one held."""
+    ts = quote.get("ts")
+    if not ts or ts > (now or time.time()) + 2:   # no trade time, or one from a clock ahead of ours
+        return False
+    with _live_lock:
+        held = _live.get(sym)
+        if held and ts <= held[1] + (POLL_MARGIN if held[2] == STREAM else 0):
+            return False
+        _live[sym] = (quote["price"], ts, quote["source"])
+    return True
+
+
+def lag_report(pause):
+    """The log line for the Alpaca trades since the last one (None when there were none). pause is the longest time the loop
+    spent on its own work instead of reading, which tells a slow server from a slow feed."""
+    with _live_lock:
+        lag = sorted(_lags)
+        _lags.clear()
+    if not lag:
+        return None
+    return ("alpaca: %d trades, trade-to-server delay median %.2f s, 90%% %.2f s, %d over %g s, longest own pause %.2f s"
+            % (len(lag), lag[len(lag) // 2], lag[int(len(lag) * 0.9)], sum(x > SLOW for x in lag), SLOW, pause))
 
 
 def handle_alpaca(msgs, now=None):
@@ -1183,11 +1213,11 @@ def save_live(now=None):
     for uid in uids:
         cfg = get_doc(uid, "config", "main") or {}
         prices, meta, changed = dict(cfg.get("prices") or {}), dict(cfg.get("quotes") or {}), False
-        for s, (p, ts) in snap.items():
+        for s, (p, ts, source) in snap.items():
             if s in prices and prices[s] != p:
                 old = meta.get(s) or {}
                 prices[s] = p
-                meta[s] = {**old, "date": dt.datetime.fromtimestamp(ts, NY).date().isoformat(), "kind": "live", "source": "Alpaca IEX", "currency": "USD"}
+                meta[s] = {**old, "date": dt.datetime.fromtimestamp(ts, NY).date().isoformat(), "kind": "live", "source": source, "currency": "USD"}
                 changed = True
         if changed:
             put_doc(uid, "config", "main", {"prices": prices, "quotes": meta, "updatedAt": now_iso()}, merge=True)
@@ -1296,6 +1326,7 @@ def alpaca_session(ws, key, secret):
         raise PermissionError("alpaca refused the login: %s" % json.dumps(answer, ensure_ascii=False)[:150])
     print("alpaca: logged in", flush=True)
     have, last_sync, last_save, last_log, last_ping = set(), 0.0, 0.0, time.time(), time.time()
+    read_at, pause = None, 0.0
     while True:
         now = time.time()
         if now - last_sync >= 30:
@@ -1305,7 +1336,11 @@ def alpaca_session(ws, key, secret):
             if have - want:
                 ws.send(json.dumps({"action": "unsubscribe", "trades": sorted(have - want)}))
             have, last_sync = want, now
-        for err in handle_alpaca(read(), now):
+        if read_at:
+            pause = max(pause, time.time() - read_at)
+        msgs = read()
+        read_at = time.time()           # when the frame arrived: the delay of its trades is measured to here
+        for err in handle_alpaca(msgs, read_at):
             raise RuntimeError("alpaca: " + err)
         if time.time() - last_save >= LIVE_SAVE:
             last_save = time.time()
@@ -1313,10 +1348,10 @@ def alpaca_session(ws, key, secret):
         if time.time() - last_ping >= 20:
             last_ping = time.time()
             ws.ping()
-        if _lags and time.time() - last_log >= 300:
-            last_log = time.time()
-            lag = sorted(_lags)
-            print("alpaca: %d trades, trade-to-server delay median %.2f s, 90%% %.2f s" % (len(lag), lag[len(lag) // 2], lag[int(len(lag) * 0.9)]), flush=True)
+        if time.time() - last_log >= 300:
+            line, last_log, pause = lag_report(pause), time.time(), 0.0
+            if line:
+                print(line, flush=True)
 
 
 def alpaca_loop(host="stream.data.alpaca.markets", path="/v2/iex", port=443, tls=True, retry=5):

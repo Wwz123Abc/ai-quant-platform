@@ -408,6 +408,32 @@ class LiveTrades(unittest.TestCase):
         app.handle_alpaca([{"T": "t", "S": "VOO", "p": 699.0, "c": ["@"], "t": iso(now - 5)}], now)   # older than the one held
         self.assertEqual(app.live_price("VOO", now)[0], 700.0)
 
+    def test_a_clearly_newer_polled_price_replaces_a_quiet_trade_and_reaches_open_pages(self):
+        import time
+        now = time.time()
+        sina = lambda price, ts: {"price": price, "date": "2026-11-04", "currency": "USD", "name": "", "code": "VOO", "kind": "live", "source": "新浪财经", "ts": ts}
+        app.note_trade("VOO", 701.0, now - 12, now)
+        for ts, price, kept in ((now - 10, 650.0, 701.0), (now - 4, 702.0, 702.0)):   # within the margin, then clearly newer
+            with mock.patch.object(app, "sina_quotes", lambda syms: {"VOO": sina(price, ts)}), mock.patch.object(app, "quotes", lambda syms: ({}, {})):
+                app.refresh_quotes(self.uid)
+            self.assertEqual(app.live_snapshot()["VOO"][0], kept)
+        cfg = app.get_doc(self.uid, "config", "main")
+        self.assertEqual((cfg["prices"]["VOO"], cfg["quotes"]["VOO"]["source"]), (702.0, "新浪财经"))
+        self.assertFalse(app.note_trade("VOO", 699.0, now - 6, now))                  # an older trade arriving late changes nothing
+        self.assertTrue(app.note_trade("VOO", 703.0, now - 1, now))                   # a newer one takes over again
+        self.assertFalse(app.note_poll("VOO", sina(704.0, now + 60), now))            # a time from the future is not believed
+        self.assertFalse(app.note_poll("VOO", {"price": 704.0, "source": "腾讯财经"}, now))   # nor a quote without a trade time
+
+    def test_the_delay_report_covers_the_trades_since_the_last_one(self):
+        import time
+        now = time.time()
+        app._lags.clear()
+        for i, lag in enumerate((0.1, 0.2, 3.0)):
+            app.note_trade("VOO", 700.0 + i, now - lag + i * 10, now + i * 10)
+        line = app.lag_report(0.05)
+        self.assertIn("3 trades, trade-to-server delay median 0.20 s, 90% 3.00 s, 1 over 2 s, longest own pause 0.05 s", line)
+        self.assertIsNone(app.lag_report(0.0))                                        # nothing new: no line
+
     def test_a_fresh_live_trade_beats_the_poll_and_is_saved_as_live(self):
         import time
         app.put_doc(self.uid, "config", "main", {"quotes": {"VOO": {"date": "2026-11-04", "kind": "live", "source": "腾讯财经"}}}, merge=True)

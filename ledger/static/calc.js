@@ -210,6 +210,14 @@
     return { value, count, missing, change, pct: base > 0 ? (change / base) * 100 : null, withPrev };
   }
 
+  // Minute points ([[ts, price], ...]) ending at the current price. now (epoch seconds) is given while the stock trades: a minute the
+  // points do not have yet is added, never past the session's close. Otherwise the last point takes the price.
+  function liveTail(points, price, now, close) {
+    if (!(price > 0) || !points.length) return points;
+    const last = points[points.length - 1][0], minute = Math.min(Math.floor((now || 0) / 60) * 60, close || Infinity);
+    return minute > last ? points.concat([[minute, price]]) : points.slice(0, -1).concat([[last, price]]);
+  }
+
   // The held stocks as one intraday line. stocks: [{shares, ccy, prev, points: [[ts, price], ...]}] with ts ascending; toUSD
   // converts. At every minute any stock has a price, the value is each stock's shares times its latest price so far (its
   // previous close before its first minute), converted to USD. base is the same sum at the previous closes. Stocks without
@@ -249,6 +257,7 @@
 
   root.LedgerCalc = {
     intradayPortfolio,
+    liveTail,
     portfolioQuote,
     dayChange,
     SIDES, isTrade, ratio, sortRecords, apply, cashFlow, holdings, missingActions, autoDividends, splitList, factorAfter, splitAdjust,
