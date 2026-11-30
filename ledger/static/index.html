@@ -1276,7 +1276,10 @@ TAL|好未来|TAL Education
     // With a fixed principal (config.principal: all the money ever put in, no more is added) the assets are the stocks + the demand USD
     // (total above already has both) and the percentage is against the principal, as the profit trend's. Without one, original assets are
     // what the stocks cost net of what was taken back, and the percentage is against the stock cost.
-    const as = $("#assetStats"), profit = c.unreal + c.realized + c.dividends, principal = state.principal;
+    // Assets − principal also counts money that left the account outside any trade (the monthly bank fee); with a stock still
+    // unpriced the assets are incomplete, so the trades' own profit is shown until the price arrives.
+    const as = $("#assetStats"), principal = state.principal;
+    const profit = principal > 0 && !unpriced ? total - principal : c.unreal + c.realized + c.dividends;
     const stocksV = items.filter((it) => it.k === "stk").reduce((t, it) => t + it.v, 0), cashV = total - stocksV;
     const original = principal > 0 ? principal : total - profit, base = principal > 0 ? principal : c.cost;
     as.hidden = !(total > 0);
