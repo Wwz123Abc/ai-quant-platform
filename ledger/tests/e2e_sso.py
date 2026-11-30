@@ -80,7 +80,7 @@ try:
     check(call("GET", "/api/sso", cookie="forged")[0] == 401, "forged cookie: 401")
 
     page = urllib.request.urlopen(urllib.request.Request(BASE + "/", headers={"Cookie": "sid=" + sids["老板"]})).read().decode()
-    check('id="labLink" hidden' in page, "the nav link starts hidden")
+    check('src="/assets/sitenav.js?v=' in page and 'href="/lab' not in page, "the page itself links nowhere into the platform; sitenav.js adds that for the owner")
 
     cli("platform-owner", "off")
     check(call("GET", "/api/sso", cookie=sids["老板"])[0] == 403, "owner off: 403")

@@ -82,7 +82,7 @@ def test_etfs_get_no_orders_and_cannot_have_targets(monkeypatch):
     assert review.fund_symbols({"AAA", "BBB", "CCC"}, pol) == {"AAA", "CCC"}
     assert {p["symbol"] for p in review.proposals(v, pol, prices)[0]} == {"AAA", "CCC"}                       # without the ETF list: as before
     props = review.proposals(v, pol, prices, funds=review.fund_symbols({"AAA", "BBB", "CCC"}, pol))[0]
-    assert props == []                                                                                          # AAA over its cap and CCC's target: both ETFs, no orders
+    assert props == []  # AAA over cap, CCC has a target: both ETFs, no orders
 
 
 def test_cap_trims_and_target_buys_within_the_cash_reserve():
