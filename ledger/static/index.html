@@ -172,7 +172,7 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; }
 #mix .sw, #holdings .sw { margin-right: 8px; }
 #mix .nm { display: block; font-size: 12px; color: var(--muted); }
 #mix tfoot td { border-top: 1px solid var(--line); border-bottom: 0; font-weight: 600; }
-@media (max-width: 680px) { .mixbox { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .mixbox { grid-template-columns: minmax(0, 1fr); } }
 /* The six-column table needs the page's full width beside the donut; narrower, it goes under the donut */
 .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; vertical-align: 0; }
 .sw.stk { background: var(--c-stk); }
@@ -328,7 +328,11 @@ footer p { margin: 0 0 6px; }
   h1 { font-size: 26px; }
   /* finger-sized targets */
   footer a { display: inline-block; padding: 8px 0; }
-  .tl-tabs button { padding: 8px 14px; font-size: 13px; }
+  .tl-tabs button { padding: 8px 14px; font-size: 13px; flex: none; }
+  /* the stock buttons are one row to swipe, so the chart stays on the first screen */
+  #tlTabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  #tlTabs::-webkit-scrollbar { display: none; }
+  .cal-head .hint { flex: 1 0 100%; text-align: left; }
   .pnl-mode button { padding: 8px 14px; }
   .help > summary { width: 32px; height: 32px; }
   .pnl-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -340,10 +344,17 @@ footer p { margin: 0 0 6px; }
   .cal-grid { gap: 3px; }
   .cal-grid .c { min-height: 46px; padding: 3px 4px; }
   .cal-grid .c .v { font-size: 11px; }
-  /* Demand deposits on phones: narrower balance boxes, so the three currencies fit with little scrolling */
-  #cash th, #cash td { padding: 10px 8px; }
-  #cash input.px { width: 84px; padding: 8px 8px; }
-  /* Cash on phones: name, amount and actions; the update date is dropped */
+  /* Demand deposits on phones as a card: name and balance, then when it was updated and the actions */
+  #cash { min-width: 0; }
+  #cash thead { display: none; }
+  #cash tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name usd" "date date" "acts acts"; align-items: center; gap: 6px 12px; padding: 10px 12px; }
+  #cash tbody td { border: 0; padding: 0; white-space: normal; text-align: left; }
+  #cash td:nth-child(1) { grid-area: name; }
+  #cash td:nth-child(2) { grid-area: usd; }
+  #cash td:nth-child(3) { grid-area: date; font-size: 13px; color: var(--muted); }
+  #cash td:nth-child(4) { grid-area: acts; }
+  #cash td.empty { grid-area: auto; grid-column: 1 / -1; }
+  #cash input.px { width: 110px; padding: 8px 8px; }
   #log { min-width: 0; }
   #log thead { display: none; }
   #log tbody tr:not(.mon) { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "sym amt" "meta meta" "note acts"; gap: 4px 12px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
@@ -357,10 +368,10 @@ footer p { margin: 0 0 6px; }
   #log td.c-act { grid-area: acts; align-self: end; }
   #log tr.mon { display: block; }
   #log tr.mon td { display: block; }
-  /* Holdings as cards: symbol and unrealized P&L, then shares and average cost, then price and the day's change */
+  /* Holdings as cards: symbol and unrealized P&L, then shares, average cost, price and value in one row */
   #holdings { min-width: 0; }
   #holdings thead { display: none; }
-  #holdings tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "sym pnl" "qty avg" "px val"; gap: 10px 12px; padding: 12px; border-bottom: 1px solid var(--line); }
+  #holdings tbody tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "sym sym pnl pnl" "qty avg px val"; gap: 8px 6px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
   #holdings tbody tr:last-child { border-bottom: 0; }
   #holdings tbody td { border: 0; padding: 0; white-space: normal; text-align: left; }
   #holdings td.sym { grid-area: sym; }
@@ -376,6 +387,8 @@ footer p { margin: 0 0 6px; }
   #holdings td::before { display: block; margin-bottom: 2px; font-family: var(--f-body); font-size: 12px; font-weight: 400; color: var(--muted); }
   #holdings td.empty, #log td.empty { grid-column: 1 / -1; text-align: center; padding: 20px 4px; }
   #holdings td.empty::before { content: none; }
+  #holdings td.num:not(:nth-child(6)) { font-size: 13px; }
+  #holdings td:not(:nth-child(6)) .cap { font-size: 10.5px; }
   /* iPhone zooms the page when an input under 16px gets focus */
   input, select, .logsym select { font-size: 16px; }
   .mini { padding: 6px 12px; font-size: 13px; }
