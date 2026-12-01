@@ -575,6 +575,16 @@ body::before {
     <dl class="pnl-stats" id="pnlStats" hidden></dl>
   </section>
 
+  <section aria-labelledby="bench-h" id="benchSec" hidden>
+    <div class="head-row">
+      <div class="title"><h2 id="bench-h">对比大盘</h2><details class="help"><summary aria-label="对比大盘怎么算">?</summary><div class="help-body"><p>从第一笔买入起，你的股票组合和标普500（用 VOO 代表）、纳斯达克100（用 QQQM 代表）按每天收盘价比较；最后一天用现价。</p><p>收益率按时间加权：每天的涨跌除以前一天市值加当天买入的钱，再逐日连乘，所以追加投入不算收益。大盘从第一笔买入前一天的收盘价算起。</p><p>“同样的钱”：每次买卖的金额在同一天按收盘价改买、改卖这只基金，现在会赚亏多少。</p><p>只比股票，不含活期现金和银行月费；基金不含分红（账本里记了的分红算在你的组合里）。过去的表现不代表以后。</p></div></details></div>
+      <p class="hint" id="benchSum"></p>
+    </div>
+    <dl class="pnl-stats" id="benchStats"></dl>
+    <div class="pnl-chart" id="benchChart"></div>
+    <p class="hint" id="benchTip"></p>
+  </section>
+
   <section aria-labelledby="yr-h">
     <div class="head-row">
       <div class="title"><h2 id="yr-h">一年投资计划</h2><details class="help"><summary aria-label="一年投资计划怎么算">?</summary><div class="help-body"><p>从第一笔买入或存款那天起算一年。日历是每天的盈亏。</p></div></details></div>
@@ -1439,7 +1449,7 @@ TAL|好未来|TAL Education
         const ch = LedgerCalc.apply(s, t);
         realized += toUSD(ch.realized, ccy); dividends += toUSD(ch.dividend, ccy);
       }
-      let value = 0, cost = 0;
+      let value = 0, cost = 0, unpriced = false;
       const bySym = [];
       for (const sym of Object.keys(pos)) {
         // the newest day takes the quote when the quote is that day's close: the daily bar may have been fetched during the session
@@ -1451,14 +1461,105 @@ TAL|好未来|TAL Education
           const co = toUSD(s.cost, s.ccy), v = toUSD(px[sym] * s.shares, s.ccy);
           value += v; cost += co;
           bySym.push({ sym, close: px[sym], ccy: s.ccy, unreal: v - co });
-        }
+        } else if (s.shares > 1e-9) unpriced = true;
       }
       const total = value - cost + realized + dividends, day = total - prev, base = cost;
       prev = total;
       const rbase = state.principal > 0 ? state.principal : base;   // with a fixed principal every day's return is against it
-      return { date: d, live: isLive, value, cost, realized, dividends, total, day, pct: rbase > 0 ? total / rbase : null, bySym, trades };
+      return { date: d, live: isLive, unpriced, lastHist, value, cost, realized, dividends, total, day, pct: rbase > 0 ? total / rbase : null, bySym, trades };
     });
   }
+  // ---------- against the market ----------
+  const BENCH = [{ k: "VOO", name: "标普500", color: "#eb6834", dash: "7 4" }, { k: "QQQM", name: "纳指100", color: "#1baf7a", dash: "2 3" }];
+  const MINE = { name: "我的组合", color: "var(--accent)", dash: "none" };
+  let benchData = [];
+  function benchRows(list) {
+    const rows = pnlSeries(list);
+    if (!rows.length || BENCH.some((b) => !state.history[b.k])) return null;
+    const first = rows[0].date, base = {}, last = {}, splits = {}, days = [];
+    for (const b of BENCH) {
+      splits[b.k] = LedgerCalc.splitList(b.k, state.actions, state.trades);
+      const before = Object.keys(state.history[b.k]).filter((d) => d < first).sort().pop() || first;
+      const c = state.history[b.k][before];
+      if (!(c > 0)) return null;
+      base[b.k] = last[b.k] = c / LedgerCalc.factorAfter(before, splits[b.k]);
+    }
+    for (const r of rows) {
+      const bench = {};
+      for (const b of BENCH) {
+        // the same rule as the holdings: the newest day takes the quote when the quote is that day's price
+        const q = state.quotes[b.k], quoted = Number(state.prices[b.k]) > 0 && q && q.date === r.date && (r.live || (r.date === r.lastHist && q.kind === "close"));
+        const c = state.history[b.k][r.date];
+        if (quoted) last[b.k] = Number(state.prices[b.k]);
+        else if (c > 0) last[b.k] = c / LedgerCalc.factorAfter(r.date, splits[b.k]);
+        else if (r.live) return days.length ? LedgerCalc.benchCompare(days, base) : null;   // no price for the fund today yet
+        bench[b.k] = last[b.k];
+      }
+      if (r.unpriced) break;
+      let bought = 0, back = 0, dividends = 0;
+      for (const t of r.trades) {
+        const f = toUSD(LedgerCalc.cashFlow(t), tradeCcy(t));
+        if (t.side === "buy") bought -= f; else back += f;
+        if (t.side === "dividend") dividends += f;
+      }
+      days.push({ date: r.date, value: r.value, bought, back, dividends, bench });
+    }
+    return days.length ? LedgerCalc.benchCompare(days, base) : null;
+  }
+  function renderBench(list) {
+    const sec = $("#benchSec"), box = $("#benchChart");
+    benchData = benchRows(list) || [];
+    sec.hidden = !benchData.length;
+    if (!benchData.length) return;
+    const last = benchData[benchData.length - 1];
+    const pts = (n) => nf2.format(Math.abs(n) * 100) + " 个百分点";
+    $("#benchSum").textContent = md(benchData[0].date) + " → " + md(last.date) + "：" +
+      BENCH.map((b) => (last.me >= last.bench[b.k] ? "跑赢" : "跑输") + b.name + " " + pts(last.me - last.bench[b.k])).join("，");
+    const stat = (k, v, usd, note) => "<div><dt>" + k + '</dt><dd class="' + tone(v) + '">' + pct(v * 100) + "<small>" + note + " " + signed(usd) + "</small></dd></div>";
+    $("#benchStats").innerHTML = stat(MINE.name, last.me, last.pl, "实际盈亏") + BENCH.map((b) => stat(b.name, last.bench[b.k], last.plBench[b.k], "同样的钱")).join("");
+    drawBench(box);
+    benchTip(benchData.length - 1);
+  }
+  const benchLines = () => [Object.assign({ of: (r) => r.me, w: 2.6 }, MINE)].concat(BENCH.map((b) => Object.assign({ of: (r) => r.bench[b.k], w: 1.8 }, b)));
+  function benchTip(i) {
+    const r = benchData[i];
+    if (!r) return;
+    $("#benchTip").textContent = md(r.date) + "　" + benchLines().map((l) => l.name + " " + pct(l.of(r) * 100)).join(" · ");
+    const mark = $("#benchChart .bench-cross");
+    if (mark) { const x = mark.dataset; const px = Number(x.l) + (benchData.length > 1 ? (i * Number(x.w)) / (benchData.length - 1) : 0); mark.setAttribute("x1", px); mark.setAttribute("x2", px); }
+  }
+  function drawBench(box) {
+    const rows = benchData, W = Math.max(280, box.clientWidth - 16), H = W < 560 ? 220 : 260, L = 4, R = W - 52, T = 30, B = H - 22;
+    const lines = benchLines(), all = rows.flatMap((r) => lines.map((l) => l.of(r) * 100));
+    const ticks = niceTicks(Math.min(0, ...all), Math.max(0.2, ...all), 5), lo = ticks[0], hi = ticks[ticks.length - 1];
+    const x = (i) => L + (rows.length > 1 ? (i * (R - L)) / (rows.length - 1) : (R - L) / 2);
+    const y = (v) => T + ((hi - v) / (hi - lo)) * (B - T);
+    let g = "";
+    for (const v of ticks) g += '<line x1="' + L + '" x2="' + R + '" y1="' + y(v) + '" y2="' + y(v) + '" style="stroke: var(--' + (v === 0 ? "muted" : "line") + ')"/>' +
+      '<text class="pnl-tick" x="' + (R + 6) + '" y="' + y(v) + '" dy="0.32em">' + (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v) + "%</text>";
+    let lx = L;
+    for (const l of lines) {
+      g += '<line x1="' + lx + '" x2="' + (lx + 20) + '" y1="10" y2="10" style="stroke: ' + l.color + "; stroke-width: " + l.w + "; stroke-dasharray: " + l.dash + '"/>' +
+        '<text class="pnl-tick" x="' + (lx + 25) + '" y="10" dy="0.32em">' + l.name + "</text>";
+      lx += 25 + l.name.length * 12 + 16;
+    }
+    for (const l of lines) g += '<path d="M' + rows.map((r, i) => x(i).toFixed(1) + "," + y(l.of(r) * 100).toFixed(1)).join("L") + '" style="fill: none; stroke: ' + l.color +
+      "; stroke-width: " + l.w + "; stroke-dasharray: " + l.dash + '; stroke-linejoin: round"/>';
+    const lastI = rows.length - 1, mid = Math.floor(lastI / 2);
+    [...new Set([0, mid, lastI])].forEach((i) => { g += '<text class="pnl-tick" x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="' + (i === 0 ? "start" : i === lastI ? "end" : "middle") + '">' + md(rows[i].date) + "</text>"; });
+    g += '<line class="bench-cross" data-l="' + L + '" data-w="' + (R - L) + '" x1="' + x(lastI) + '" x2="' + x(lastI) + '" y1="' + T + '" y2="' + B + '" style="stroke: var(--muted); stroke-dasharray: 3 3"/>';
+    box.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc($("#benchSum").textContent) + '">' + g + "</svg>";
+  }
+  const benchPoint = (e) => {
+    const line = $("#benchChart .bench-cross");
+    if (!line || benchData.length < 2) return;
+    const svg = line.ownerSVGElement, box = svg.getBoundingClientRect();
+    const at = (e.clientX - box.left) * (svg.viewBox.baseVal.width / box.width) - Number(line.dataset.l);
+    benchTip(Math.max(0, Math.min(benchData.length - 1, Math.round((at / Number(line.dataset.w)) * (benchData.length - 1)))));
+  };
+  $("#benchChart").addEventListener("pointermove", benchPoint);
+  $("#benchChart").addEventListener("pointerdown", benchPoint);
+
   // One year from the first investment; the calendar covers it.
   function renderYear(rows) {
     const start = rows[0].date, end = addMonths(start, 12), total = dayDiff(start, end);
@@ -1785,7 +1886,7 @@ TAL|好未来|TAL Education
     renderPnl(sortedTrades());
   }));
   let resizeT = null;
-  window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => renderPnl(sortedTrades()), 150); });
+  window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { renderPnl(sortedTrades()); renderBench(sortedTrades()); }, 150); });
 
   // ---------- trade log ----------
   const logView = { side: "all", sym: "" };
@@ -2208,6 +2309,7 @@ TAL|好未来|TAL Education
     renderStocks(c);
     renderWins(c);
     renderPnl(list);
+    renderBench(list);
     renderPlan(list);
     renderHoldings(c);
     renderCash();

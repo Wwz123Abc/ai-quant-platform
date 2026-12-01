@@ -255,7 +255,33 @@
     return { t: times, v, base, pbase, used: used.length, skipped: stocks.length - used.length };
   }
 
+  // The held stocks against index funds, day by day. days: [{date, value, bought, back, bench: {key: close}}], where value is
+  // the stocks at that day's close, bought the money put into stocks that day (fees in) and back the money taken out (sales
+  // after fees, dividends). base: {key: close before the first day}. me and bench are returns since the start as fractions;
+  // me is time-weighted (each day on the previous value plus that day's buys, chain-linked), so adding money is not a gain.
+  // plBench is the profit had the same money gone into the fund (dividends are not money moved) at the same day's close.
+  function benchCompare(days, base) {
+    const keys = Object.keys(base), sim = {};
+    for (const k of keys) sim[k] = { shares: 0, bought: 0, sold: 0 };
+    let prev = 0, growth = 1, bought = 0, back = 0;
+    return days.map((d) => {
+      const on = prev + d.bought;
+      if (on > 0) growth *= 1 + (d.value + d.back - d.bought - prev) / on;
+      prev = d.value; bought += d.bought; back += d.back;
+      const row = { date: d.date, me: growth - 1, pl: d.value + back - bought, bench: {}, plBench: {} };
+      const sold = d.back - (d.dividends || 0);
+      for (const k of keys) {
+        const s = sim[k], c = d.bench[k];
+        s.shares += (d.bought - sold) / c; s.bought += d.bought; s.sold += sold;
+        row.bench[k] = c / base[k] - 1;
+        row.plBench[k] = s.shares * c + s.sold - s.bought;
+      }
+      return row;
+    });
+  }
+
   root.LedgerCalc = {
+    benchCompare,
     intradayPortfolio,
     liveTail,
     portfolioQuote,

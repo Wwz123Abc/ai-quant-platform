@@ -299,3 +299,16 @@ test("the intraday line follows the live price: a new minute is added while trad
   assert.deepEqual(tail(pts, 0, 805, 900), pts);                                    // no price: unchanged
   assert.deepEqual(tail([], 12, 805, 900), []);
 });
+
+test("against the market: money added does not count as return, and the same money buys the index the same day", () => {
+  const days = [
+    { date: "2026-01-05", value: 110, bought: 100, back: 0, bench: { V: 50 } },    // mine +10%, index +0% (base 50)
+    { date: "2026-01-06", value: 231, bought: 100, back: 0, bench: { V: 55 } },    // 110 + 100 in, worth 231: +10% on 210
+    { date: "2026-01-07", value: 0, bought: 0, back: 231, bench: { V: 55 } },      // all sold at the value: flat
+  ];
+  const r = C.benchCompare(days, { V: 50 });
+  near(r[0].me, 0.1); near(r[0].bench.V, 0); near(r[0].pl, 10); near(r[0].plBench.V, 0);
+  near(r[1].me, 1.1 * 1.1 - 1); near(r[1].bench.V, 0.1); near(r[1].pl, 31);
+  near(r[1].plBench.V, (100 / 50 + 100 / 55) * 55 - 200);
+  near(r[2].me, r[1].me); near(r[2].pl, 31); near(r[2].plBench.V, r[1].plBench.V);   // the index sells the same money
+});
