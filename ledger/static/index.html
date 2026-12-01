@@ -1257,7 +1257,8 @@ TAL|好未来|TAL Education
     D.lay.paths.forEach((p, j) => p.setAttribute("d", D.lay.arc(p._arc[0], p._arc[1], j === i ? D.lay.R + 4 : D.lay.R)));
     document.querySelectorAll(D.table + " tbody tr").forEach((tr) => tr.classList.toggle("hot", tr.dataset.i != null && Number(tr.dataset.i) === i));
     const tip = $(D.tip);
-    if (i == null || clientX == null) { tip.hidden = true; return; }
+    D.at = i == null || clientX == null ? null : D.lay.items[i].name;
+    if (!D.at) { tip.hidden = true; return; }
     tip.innerHTML = D.tipHtml(D.lay.items[i], D.lay.total);
     tip.hidden = false;
     const box = $(D.chart).getBoundingClientRect(), bw = box.width, tw = tip.offsetWidth;
@@ -1279,6 +1280,7 @@ TAL|好未来|TAL Education
 
   function renderMix(c) {
     const items = mixItems(c), total = items.reduce((t, it) => t + it.v, 0);
+    const pointed = MIX.at;
     $("#mixTip").hidden = true;
     const unpriced = c.syms.some((s) => s.shares > 0 && !(Number(state.prices[s.symbol]) > 0));
     $("#mixSum").textContent = unpriced ? "有股票还没有价格，暂不计入；点“刷新数据”取价格。" : items.length ? "共 " + items.length + " 项" : "";
@@ -1297,6 +1299,13 @@ TAL|好未来|TAL Education
       stat(principal > 0 ? "本金" : "原始资产", money(original), "", principal > 0 ? "累计投入，以后不再加钱" : "投入的本金") +
       stat("总盈亏", signed(profit), tone(profit), [base > 0 ? pct((profit / base) * 100) : "", "现资产 − " + (principal > 0 ? "本金" : "原始资产")].filter(Boolean).join(" · ")) : "";
     MIX.lay = drawDonut($("#mixChart"), items, total, "资产占比", (it) => (it.k === "stk" ? it.name : CLASS_NAME[it.k]));
+    const again = MIX.lay && pointed ? MIX.lay.items.findIndex((it) => it.name === pointed) : -1;
+    if (again >= 0) {                        // the slice stays pulled out and its tip where it was, with the new figures
+      donutFocus(MIX, again);
+      MIX.at = pointed;
+      $("#mixTip").innerHTML = MIX.tipHtml(MIX.lay.items[again], MIX.lay.total);
+      $("#mixTip").hidden = false;
+    }
     if (!MIX.lay) {
       $("#mix tbody").innerHTML = '<tr><td colspan="4" class="empty">' + (state.ready ? "还没有持仓。" : "正在读取…") + "</td></tr>";
       $("#mix tfoot").innerHTML = "";
@@ -1472,7 +1481,7 @@ TAL|好未来|TAL Education
   // ---------- against the market ----------
   const BENCH = [{ k: "VOO", name: "标普500", color: "#eb6834", dash: "7 4" }, { k: "QQQM", name: "纳指100", color: "#1baf7a", dash: "2 3" }];
   const MINE = { name: "我的组合", color: "var(--accent)", dash: "none" };
-  let benchData = [];
+  let benchData = [], benchAt = null;   // benchAt: the day being read, null = the newest
   function benchRows(list) {
     const rows = pnlSeries(list);
     if (!rows.length || BENCH.some((b) => !state.history[b.k])) return null;
@@ -1518,7 +1527,8 @@ TAL|好未来|TAL Education
     const stat = (k, v, usd, note) => "<div><dt>" + k + '</dt><dd class="' + tone(v) + '">' + pct(v * 100) + "<small>" + note + " " + signed(usd) + "</small></dd></div>";
     $("#benchStats").innerHTML = stat(MINE.name, last.me, last.pl, "实际盈亏") + BENCH.map((b) => stat(b.name, last.bench[b.k], last.plBench[b.k], "同样的钱")).join("");
     drawBench(box);
-    benchTip(benchData.length - 1);
+    const at = benchData.findIndex((r) => r.date === benchAt);
+    benchTip(at >= 0 ? at : benchData.length - 1);
   }
   const benchLines = () => [Object.assign({ of: (r) => r.me, w: 2.6 }, MINE)].concat(BENCH.map((b) => Object.assign({ of: (r) => r.bench[b.k], w: 1.8 }, b)));
   function benchTip(i) {
@@ -1555,10 +1565,14 @@ TAL|好未来|TAL Education
     if (!line || benchData.length < 2) return;
     const svg = line.ownerSVGElement, box = svg.getBoundingClientRect();
     const at = (e.clientX - box.left) * (svg.viewBox.baseVal.width / box.width) - Number(line.dataset.l);
-    benchTip(Math.max(0, Math.min(benchData.length - 1, Math.round((at / Number(line.dataset.w)) * (benchData.length - 1)))));
+    const i = Math.max(0, Math.min(benchData.length - 1, Math.round((at / Number(line.dataset.w)) * (benchData.length - 1))));
+    benchAt = i === benchData.length - 1 ? null : benchData[i].date;
+    benchTip(i);
   };
   $("#benchChart").addEventListener("pointermove", benchPoint);
   $("#benchChart").addEventListener("pointerdown", benchPoint);
+  // a mouse that leaves goes back to the newest day; a finger that lifts keeps the day it picked
+  $("#benchChart").addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { benchAt = null; benchTip(benchData.length - 1); } });
 
   // One year from the first investment; the calendar covers it.
   function renderYear(rows) {
@@ -1566,7 +1580,7 @@ TAL|好未来|TAL Education
     const done = todayUS() >= end, upto = rows.filter((r) => r.date <= end), last = upto[upto.length - 1];
     const days = Math.max(1, dayDiff(start, done ? end : last.date));
     $("#yrSum").textContent = done ? "第一年已结束" : "还剩 " + Math.max(0, total - days) + " 天";
-    cal = { rows, start, month: cal.month };
+    cal = { rows, start, month: cal.month, day: cal.day };
     renderCalendar();
   }
 
@@ -1606,9 +1620,23 @@ TAL|好未来|TAL Education
     sumEl.className = "hint " + tone(sum);
     $("#calPrev").disabled = ym <= firstMonth;
     $("#calNext").disabled = ym >= lastMonth;
+    calPick();
+  }
+  function calPick() {
+    const b = cal.day && $('#calGrid button.c[data-d="' + cal.day + '"]');
+    if (!b) return;
+    const i = cal.rows.findIndex((r) => r.date === cal.day), r = cal.rows[i], prev = cal.rows[i - 1];
+    const pv = prev ? prev.value : 0;
+    document.querySelectorAll("#calGrid .c.on").forEach((c) => c.classList.remove("on"));
+    b.classList.add("on");
+    const tip = $("#calTip");
+    tip.className = "hint " + tone(r.day);
+    tip.textContent = md(r.date) + " 周" + WD[parseD(r.date).getUTCDay()] + "：" + signed(r.day) + (pv > 0 ? "（" + pct((r.day / pv) * 100) + "）" : "") +
+      " · 累计 " + signed(r.total) + (r.live ? " · 按最新价" : "");
   }
   function calGo(step) {
     cal.month = addMonths(cal.month + "-01", step).slice(0, 7);
+    cal.day = null;
     const tip = $("#calTip");
     tip.className = "hint";
     tip.textContent = "点格子查看当天明细。";
@@ -1619,14 +1647,8 @@ TAL|好未来|TAL Education
   $("#calGrid").addEventListener("click", (e) => {
     const b = e.target.closest("button.c");
     if (!b) return;
-    const i = cal.rows.findIndex((r) => r.date === b.dataset.d), r = cal.rows[i], prev = cal.rows[i - 1];
-    const pv = prev ? prev.value : 0;
-    document.querySelectorAll("#calGrid .c.on").forEach((c) => c.classList.remove("on"));
-    b.classList.add("on");
-    const tip = $("#calTip");
-    tip.className = "hint " + tone(r.day);
-    tip.textContent = md(r.date) + " 周" + WD[parseD(r.date).getUTCDay()] + "：" + signed(r.day) + (pv > 0 ? "（" + pct((r.day / pv) * 100) + "）" : "") +
-      " · 累计 " + signed(r.total) + (r.live ? " · 按最新价" : "");
+    cal.day = b.dataset.d;
+    calPick();
   });
 
   function renderPlan(list) {
@@ -1646,6 +1668,7 @@ TAL|好未来|TAL Education
     return out;
   }
   const WD = "日一二三四五六";
+  let pnlAtDate = null;   // the day being read on the chart
   let pnlLay = null, pnlMode = "usd", pnlRange = 0;   // pnlRange: how many trading days the chart shows, 0 = all
   const pnlVal = (r) => (pnlMode === "pct" ? (r.pct == null ? 0 : r.pct * 100) : r.total);
   const pnlFmt = (v) => (pnlMode === "pct" ? pct(v) : signed(v));
@@ -1660,6 +1683,7 @@ TAL|好未来|TAL Education
   const MARKS = { buy: ["B", "var(--up)"], sell: ["S", "var(--down)"], dividend: ["息", "var(--accent)"], split: ["拆", "var(--muted)"] };
   function renderPnl(list) {
     const box = $("#pnlChart"), empty = $("#pnlEmpty"), tot = $("#pnlTotal"), sub = $("#pnlSub"), stats = $("#pnlStats");
+    const reading = pnlAtDate, focused = !!pnlLay && document.activeElement === pnlLay.svg;   // removing the drawing clears both
     box.querySelectorAll("svg").forEach((n) => n.remove());
     $("#pnlTip").hidden = true;
     pnlLay = null;
@@ -1810,6 +1834,9 @@ TAL|好未来|TAL Education
     const badgeT = el("text", { class: "pnl-tick", x: R + 8, y: 0, dy: "0.32em", style: "fill: var(--surface)" }, badge);
     const dot = el("circle", { r: 4.5, style: "opacity: 0" }, svg);
     pnlLay = { rows, vs, x, y, W, cross, crossH, badge, badgeT, dot, svg, i: rows.length - 1 };
+    if (focused) svg.focus({ preventScroll: true });
+    const at = rows.findIndex((r) => r.date === reading);
+    if (at >= 0) pnlShow(at); else pnlHide();
   }
 
   function pnlShow(i) {
@@ -1817,6 +1844,7 @@ TAL|好未来|TAL Education
     const { rows, vs, x, y, W, cross, crossH, badge, badgeT, dot, svg } = pnlLay;
     i = Math.max(0, Math.min(rows.length - 1, i));
     pnlLay.i = i;
+    pnlAtDate = rows[i].date;
     const r = rows[i], v = vs[i], color = v >= 0 ? "var(--up)" : "var(--down)";
     cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.style.opacity = 1;
     crossH.setAttribute("y1", y(v)); crossH.setAttribute("y2", y(v)); crossH.style.opacity = 1;
@@ -1847,6 +1875,7 @@ TAL|好未来|TAL Education
     tip.style.left = Math.max(0, Math.min(bw - tw, px > bw / 2 ? px - tw - 14 : px + 14)) + "px";
   }
   function pnlHide() {
+    pnlAtDate = null;
     $("#pnlTip").hidden = true;
     if (!pnlLay) return;
     pnlLay.cross.style.opacity = 0; pnlLay.crossH.style.opacity = 0; pnlLay.badge.style.opacity = 0;
