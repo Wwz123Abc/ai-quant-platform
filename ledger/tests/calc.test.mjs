@@ -312,3 +312,17 @@ test("against the market: money added does not count as return, and the same mon
   near(r[1].plBench.V, (100 / 50 + 100 / 55) * 55 - 200);
   near(r[2].me, r[1].me); near(r[2].pl, 31); near(r[2].plBench.V, r[1].plBench.V);   // the index sells the same money
 });
+
+test("candles carry the buys and sells, restated for a later split, and take the newest session", () => {
+  const bars = [["2026-01-02", 10, 12, 9, 11, 100], ["2026-01-05", 11, 13, 10, 12, 100]];
+  const recs = [buy("2026-01-03", 1, 22), sell("2026-01-05", 1, 12.5), buy("2026-01-07", 1, 9), { date: "2026-01-02", side: "dividend", symbol: "X", amount: 1 }];
+  const r = C.kline(bars, recs, "X", [["2026-01-05", 2]], { date: "2026-01-06", open: 12, high: 14, low: 11, close: 13 });
+  assert.equal(r.map((b) => b.date).join(), "2026-01-02,2026-01-05,2026-01-06");
+  near(r[0].close, 5.5);                                           // before the split: halved
+  assert.equal(r[0].trades.length, 0);                              // dividends are not marked
+  assert.equal(r[1].trades.map((t) => t.side).join(), "buy,sell");  // a day without a bar goes on the next one
+  near(r[1].trades[0].shares, 2); near(r[1].trades[0].price, 11); near(r[1].trades[1].price, 12.5);
+  assert.equal(r[2].trades.length, 0);                              // the 7th has no bar yet
+  near(C.kline(bars, [], "X", [], { date: "2026-01-05", open: 11, high: 15, low: 10, close: 14 })[1].high, 15);
+  assert.equal(C.kline(bars, [], "X", [], { date: "2026-01-01", open: 1, high: 1, low: 1, close: 1 }).length, 2);
+});

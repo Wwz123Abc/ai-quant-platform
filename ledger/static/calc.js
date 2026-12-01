@@ -280,7 +280,30 @@
     });
   }
 
+  // One stock's daily candles with its buys and sells on them. bars: [[date, open, high, low, close, volume], ...] oldest
+  // first, unadjusted; both they and the trades are restated for later splits. live, the newest session as {date, open,
+  // high, low, close}, replaces the bar of that date or is added after the last one. A trade goes on the first bar dated on
+  // or after it; one newer than every bar waits for its bar.
+  function kline(bars, records, symbol, splits, live) {
+    const out = splitAdjust((bars || []).map(([date, open, high, low, close, volume]) => ({ date, open, high, low, close, volume })), splits)
+      .map((b) => Object.assign({}, b, { trades: [] }));
+    const end = out.length ? out[out.length - 1].date : "";
+    if (live && live.date >= end) {
+      if (live.date === end) out.pop();
+      out.push(Object.assign({ volume: 0 }, live, { trades: [] }));
+    }
+    for (const r of records) {
+      if (r.symbol !== symbol || (r.side !== "buy" && r.side !== "sell")) continue;
+      const bar = out.find((b) => b.date >= r.date);
+      if (!bar) continue;
+      const k = factorAfter(r.date, splits);
+      bar.trades.push({ side: r.side, date: r.date, shares: num(r.shares) * k, price: num(r.price) / k });
+    }
+    return out;
+  }
+
   root.LedgerCalc = {
+    kline,
     benchCompare,
     intradayPortfolio,
     liveTail,
