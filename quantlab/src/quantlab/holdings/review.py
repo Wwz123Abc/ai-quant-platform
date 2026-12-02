@@ -63,23 +63,6 @@ def price_basis(sym, px, info):
     return "%s %s收盘价 $%.2f（%s%s）" % (sym, "%s " % date if date else "", px, src, "，%s" % check if check else "")
 
 
-def take_profit_step(pol, gain, done=()):
-    """The take-profit step a holding with this gain (price over average cost) is at, as (index, threshold, share to sell),
-    or None: the highest step reached that is not in done. Needs pol["take_profit"]."""
-    if not pol.get("take_profit") or gain is None:
-        return None
-    for i in (2, 1):
-        if gain >= pol["tp_gain_%d" % i] - 1e-9:
-            if done and max(done) >= i:  # this step, or a higher one, was already taken
-                return None
-            return i, pol["tp_gain_%d" % i], pol["tp_sell_%d" % i]
-    return None
-
-
-def tp_tag(i, pol):
-    return "止盈第 %d 档（+%.0f%%）" % (i, pol["tp_gain_%d" % i] * 100)
-
-
 def fund_symbols(syms, pol):
     """The ETFs among syms: Tencent's quote says so; when it cannot be read, a symbol the rules leave uncapped (the broad ETFs and SGOV)
     counts as one. ETFs do not take part in proposed orders (the owner's rule, 2026-11-20)."""
@@ -94,82 +77,48 @@ def fund_symbols(syms, pol):
     return out
 
 
-def proposals(val, pol, prices, info=None, tp_done=None, funds=()):
-    """Orders that bring the holdings within your rules. Sells first; buys never take cash below the reserve.
-    Each order carries its basis: the rule, the figures it used, the data date and source. info (optional) names
-    the price dates, the source, the sync time and the cross-check results. tp_done maps a symbol to the take-profit steps
-    already proposed and approved since its last purchase. funds are the ETFs: they never get an order, neither to rebalance
-    nor to take profit nor to trim."""
+def proposals(val, pol, prices, info=None, funds=()):
+    """Orders that bring the holdings within your rules: a stock above the single-stock cap is trimmed back to it. Each order carries its
+    basis: the rule, the figures it used, the data date and source. info (optional) names the price dates, the source, the sync time. funds are the
+    ETFs and SGOV: no cap applies to them, so they never get an order."""
     inv = val["investable"]
     if inv <= 0:
         return [], []
-    held = {p["symbol"]: p for p in val["positions"]}
-    targets, notes = pol["targets"], []
-    want = {}
-    for sym in set(held) | set(targets):
+    notes, out = [], []
+    for p in sorted(val["positions"], key=lambda x: x["symbol"]):
+        sym = p["symbol"]
         if sym in funds:
             continue
-        value = held[sym]["value"] if sym in held and held[sym]["value"] is not None else 0.0
-        if sym in held and held[sym]["value"] is None:
+        if p["value"] is None:
             notes.append("%s 没有最新价格，不做调整" % sym)
             continue
-        desired, why = value, None
-        if sym in targets:
-            t = targets[sym]
-            w = value / inv
-            if sym not in held or abs(w - t) > pol["band"]:
-                desired, why = t * inv, "目标 %.0f%%，当前 %.1f%%（偏离超过 %.0f 个百分点）" % (t * 100, w * 100, pol["band"] * 100)
         cap = policy.cap_for(pol, sym) * inv
-        if desired > cap + 1e-6:
-            desired, why = cap, "超过单只上限 %.0f%%（当前 %.1f%%）" % (pol["max_position"] * 100, value / inv * 100)
-        if not why and sym in held and sym not in pol["uncapped"]:
-            step = take_profit_step(pol, held[sym]["gain"], (tp_done or {}).get(sym, ()))
-            if step:
-                i, at, sell = step
-                desired = value * (1 - sell)
-                why = "%s：现价比平均成本高 %.0f%%，卖出约 %.0f%% 的股数锁定一部分利润" % (tp_tag(i, pol), held[sym]["gain"] * 100, sell * 100)
-        if why:
-            want[sym] = (desired - value, why, value, desired)
-    sells = {s: d for s, d in want.items() if d[0] < 0}
-    buys = {s: d for s, d in want.items() if d[0] > 0}
-    available = val["cash"] + sum(-d[0] for d in sells.values()) - pol["cash_reserve"] * inv
-    need = sum(d[0] for d in buys.values())
-    scale = 1.0
-    if need > 0 and available < need:
-        scale = max(0.0, available / need)
-        notes.append("现金（扣除 %.0f%% 储备后）不够，买入按 %.0f%% 比例缩减" % (pol["cash_reserve"] * 100, scale * 100))
-    out = []
-    for sym, (delta, why, cur, desired) in sorted(sells.items()) + sorted(buys.items()):
+        if p["value"] <= cap + 1e-6:
+            continue
         px = prices.get(sym)
         if not px:
             notes.append("%s 没有价格，无法计算股数" % sym)
             continue
-        value = abs(delta) * (scale if delta > 0 else 1.0)
-        shares = value / px
+        over = p["value"] - cap
+        shares = over / px
         if pol["whole_shares"]:
-            # buys round down to stay within cash; sells take the whole number of shares that lands nearest the
-            # rule, so a holding a few dollars over its cap is not cut by a whole share far below it
-            shares = math.floor(shares) if delta > 0 else min(math.floor(shares + 0.5), held[sym]["shares"] if sym in held else 0)
-        shares = min(shares, held[sym]["shares"]) if delta < 0 and sym in held else shares
+            shares = math.floor(shares + 0.5)   # the whole number of shares that lands nearest the cap
+        shares = min(shares, p["shares"])
         if shares <= 0:
-            if value >= 1:
-                notes.append("%s 需要%s约 $%.0f，不到半股（每股约 $%.0f），按整股暂不建议" % (sym, "卖出" if delta < 0 else "买入", value, px)
-                             if pol["whole_shares"] and value < px else "%s 需要调整约 $%.0f，暂不建议" % (sym, value))
+            if over >= 1:
+                notes.append("%s 需要卖出约 $%.0f，不到半股（每股约 $%.0f），按整股暂不建议" % (sym, over, px)
+                             if pol["whole_shares"] and over < px else "%s 需要调整约 $%.0f，暂不建议" % (sym, over))
             continue
         if shares * px < pol["min_trade_usd"]:
             notes.append("%s 需要调整约 $%.0f，不到最小下单金额 $%.0f，暂不建议" % (sym, shares * px, pol["min_trade_usd"]))
             continue
         synced = "（%s 同步）" % info["synced"] if info and info.get("synced") else ""
-        cut = "，现金不够，按 %.0f%% 缩减" % (scale * 100) if delta > 0 and scale < 1 else ""
-        rule = ("规则：止盈（涨到平均成本的 %.0f%% 以上分两档卖出，每档每次买入只提议一次）。" % (pol["tp_gain_1"] * 100)
-                if why.startswith("止盈") else "规则：你设定的持仓规则（目标占比和偏离带、单只上限、SGOV 储备）。")
-        basis = (rule + "数据：%s；持仓来自账本%s；"
-                 "可投资资金 $%.2f（股票 $%.2f + 现金 $%.2f），%s 现值 $%.2f。计算：应持有 $%.2f，差 $%.2f%s，"
-                 "按 $%.2f 折合 %s 股%s。"
-                 % (price_basis(sym, px, info), synced, inv, val["stocks"], val["cash"], sym, cur, desired,
-                    abs(delta), cut, px, "%.4g" % shares, "（整股）" if pol["whole_shares"] else ""))
-        out.append({"symbol": sym, "side": "sell" if delta < 0 else "buy", "shares": round(shares, 6), "price": px,
-                    "value": round(shares * px, 2), "reason": why, "basis": basis})
+        basis = ("规则：单只上限（任何一只个股不超过可投资资金的 %.0f%%）。数据：%s；持仓来自账本%s；"
+                 "可投资资金 $%.2f（股票 $%.2f + 现金 $%.2f），%s 现值 $%.2f，上限 $%.2f，超出 $%.2f，按 $%.2f 折合 %s 股%s。"
+                 % (pol["max_position"] * 100, price_basis(sym, px, info), synced, inv, val["stocks"], val["cash"], sym, p["value"], cap, over, px,
+                    "%.4g" % shares, "（整股）" if pol["whole_shares"] else ""))
+        out.append({"symbol": sym, "side": "sell", "shares": round(shares, 6), "price": px, "value": round(shares * px, 2),
+                    "reason": "超过单只上限 %.0f%%（当前 %.1f%%）" % (pol["max_position"] * 100, p["value"] / inv * 100), "basis": basis})
     return out, notes
 
 
@@ -245,25 +194,6 @@ def _price_dates(symbols, load):
     return out
 
 
-def take_profit_done(snapshot, pol):
-    """Per symbol, the take-profit steps already approved since the stock's last purchase in the ledger."""
-    last_buy = {}
-    for t in snapshot.get("trades", []):
-        if t.get("side") == "buy":
-            s = str(t.get("symbol", "")).upper()
-            last_buy[s] = max(last_buy.get(s, ""), t.get("date", ""))
-    out = {}
-    con = connect()
-    try:
-        for sym, reason, decided in con.execute("SELECT symbol, reason, decided_at FROM proposals WHERE status = 'approved' AND reason LIKE '止盈第%'"):
-            for i in (1, 2):
-                if reason.startswith(tp_tag(i, pol)) and (decided or "")[:10] >= last_buy.get(sym, ""):
-                    out.setdefault(sym, set()).add(i)
-    finally:
-        con.close()
-    return out
-
-
 def run(refresh=True, load=None, with_fundamentals=True, check=True):
     """Syncs (when a key is configured), reviews, and records the review and its proposals. check cross-checks the
     held stocks' recent closes with a second source.
@@ -272,7 +202,7 @@ def run(refresh=True, load=None, with_fundamentals=True, check=True):
     load = load or data.load
     snap = ledger.load(refresh=refresh and ledger.configured())
     pol = policy.load()
-    syms = {p["symbol"] for p in ledger.positions(snap)} | set(pol["targets"])
+    syms = {p["symbol"] for p in ledger.positions(snap)}
     pol = policy.with_funds(pol, syms)   # the ETFs among them are uncapped
     prices = prices_for(syms, load)
     dates = []
@@ -284,7 +214,7 @@ def run(refresh=True, load=None, with_fundamentals=True, check=True):
     info = {"dates": _price_dates(syms, load), "synced": snap.get("synced"),
             "source": "腾讯日线" if get_settings().price_source == "cn" else "Yahoo 日线",
             "checked": {c["symbol"]: "已和第二来源核对一致" for c in checks if c["ok"]}}
-    props, notes = proposals(val, pol, prices, info, take_profit_done(snap, pol), fund_symbols(syms, pol))
+    props, notes = proposals(val, pol, prices, info, fund_symbols(syms, pol))
     rem = reminders(val, pol, load, with_fundamentals, info)
     rem += [{"symbol": c["symbol"], "level": "info" if c["ok"] is None else "warn", "kind": "核对", "text": c["text"]} for c in checks if not c["ok"]]
     review = {"at": now_iso(), "synced": snap.get("synced"), "account": snap.get("account"), "policy": pol,

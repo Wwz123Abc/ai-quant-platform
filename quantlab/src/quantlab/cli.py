@@ -508,12 +508,10 @@ def _print_review(r):
     v = r["valuation"]
     print("\n持仓检查 #%d（同步于 %s）· 可投资资金 %s（股票 %s + 现金 %s）" % (
         r["id"], r.get("synced") or "—", money(v["investable"]), money(v["stocks"]), money(v["cash"])))
-    rows = [("代码", "股数", "成本", "现价", "市值", "盈亏", "占比", "目标")]
+    rows = [("代码", "股数", "成本", "现价", "市值", "盈亏", "占比")]
     for p in v["positions"]:
-        tgt = r["policy"]["targets"].get(p["symbol"])
         rows.append((p["symbol"], "%g" % p["shares"], "%.2f" % p["avg_cost"], "%.2f" % p["price"] if p["price"] else "—",
-                     money(p["value"]) if p["value"] else "—", _p(p["gain"]), "%.1f%%" % (p["weight"] * 100) if p["weight"] else "—",
-                     "%.0f%%" % (tgt * 100) if tgt else "—"))
+                     money(p["value"]) if p["value"] else "—", _p(p["gain"]), "%.1f%%" % (p["weight"] * 100) if p["weight"] else "—"))
     table(rows)
     if r["proposals"]:
         print("\n建议订单（按你的规则；确认后请自己去券商下单，成交后在账本记一笔）：")
@@ -548,10 +546,7 @@ def cmd_holdings_policy(a):
     p = policy.load()
     for item in a.set or []:
         key, _, val = item.partition("=")
-        if key == "target":
-            sym, _, w = val.partition(":")
-            p["targets"][sym.upper()] = float(w)
-        elif key == "uncapped":  # --set uncapped=VOO,QQQM
+        if key == "uncapped":  # --set uncapped=VOO,QQQM
             p["uncapped"] = [s for s in val.replace("，", ",").split(",") if s.strip()]
         elif key in p:
             p[key] = val.lower() in ("1", "true", "yes") if isinstance(p[key], bool) else float(val)
@@ -787,7 +782,7 @@ def build_parser():
     hosub = ho.add_subparsers(dest="holdings_cmd", required=True)
     hosub.add_parser("status", help="账本密钥和上次同步时间").set_defaults(fn=cmd_holdings_status)
     hosub.add_parser("review", help="同步账本并检查持仓").set_defaults(fn=cmd_holdings_review)
-    hp = hosub.add_parser("policy", help="查看或修改规则，例如 --set max_position=0.3 --set target=QQQM:0.4 --set uncapped=VOO,QQQM")
+    hp = hosub.add_parser("policy", help="查看或修改规则，例如 --set cash_reserve=0.1 --set uncapped=VOO,QQQM")
     hp.add_argument("--set", action="append", metavar="KEY=VALUE")
     hp.set_defaults(fn=cmd_holdings_policy)
     for name, text in (("approve", "确认一条建议订单"), ("reject", "拒绝一条建议订单")):

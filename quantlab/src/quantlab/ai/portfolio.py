@@ -25,7 +25,7 @@ def facts(symbol, val, pol):
         "symbol": symbol, "held": held, "shares": pos["shares"] if held else 0, "avg_cost": pos["avg_cost"] if held else None,
         "value": value, "weight": (value / inv) if inv > 0 else None, "gain": pos["gain"] if held else None,
         "cap": cap, "uncapped": cap >= 1, "investable": inv, "cash": val["cash"], "stocks": val["stocks"],
-        "reserve": pol["cash_reserve"], "targets": pol["targets"], "band": pol["band"], "whole": pol["whole_shares"],
+        "reserve": pol["cash_reserve"], "whole": pol["whole_shares"],
         "min_trade": pol["min_trade_usd"], "room_cap": room_cap, "room_cash": room_cash, "max_buy": min(room_cap, room_cash),
         "cash_weight": (val["cash"] / inv) if inv > 0 else None,
         "unpriced": sorted(p["symbol"] for p in val["positions"] if p["shares"] > 0 and p["value"] is None),
@@ -49,11 +49,10 @@ def render(f):
                      "'do not buy', and a 'buy' view is a new position." % f["symbol"])
     cap = "no single-holding cap applies to %s (a broad index ETF)" % f["symbol"] if f["uncapped"] else \
         "one stock may be at most %.0f%% of investable funds" % (f["cap"] * 100)
-    targets = ", ".join("%s %.0f%%" % (k, v * 100) for k, v in sorted(f["targets"].items())) or "none set"
-    lines.append("The owner's own rules: %s; their cash must stay at or above %.0f%% of investable funds (now %.1f%%); targets: %s with a "
-                 "rebalancing band of %.0f points; %s; minimum order $%.0f. Under these rules the most that could be added to %s "
+    lines.append("The owner's own rules: %s; their cash must stay at or above %.0f%% of investable funds (now %.1f%%); %s; "
+                 "minimum order $%.0f. Under these rules the most that could be added to %s "
                  "now is about $%.0f (room under the cap $%.0f, free cash above the reserve $%.0f)." % (
-                     cap, f["reserve"] * 100, (f["cash_weight"] or 0) * 100, targets, f["band"] * 100,
+                     cap, f["reserve"] * 100, (f["cash_weight"] or 0) * 100,
                      "whole shares only" if f["whole"] else "fractional shares allowed", f["min_trade"], f["symbol"], f["max_buy"],
                      f["room_cap"], f["room_cash"]))
     lines.append("Execution: the owner places orders by hand at a retail broker, US-listed stocks and ETFs only, with no options, "
@@ -92,7 +91,7 @@ def build(symbol, refresh=None, extra=""):
     try:
         snap = ledger.load(refresh=ledger.configured() if refresh is None else refresh)
         pol = policy.load()
-        syms = {p["symbol"] for p in ledger.positions(snap)} | set(pol["targets"]) | {symbol}
+        syms = {p["symbol"] for p in ledger.positions(snap)} | {symbol}
         pol = policy.with_funds(pol, {symbol})
         val = review.valuation(snap, review.prices_for(syms))
     except QuantLabError:

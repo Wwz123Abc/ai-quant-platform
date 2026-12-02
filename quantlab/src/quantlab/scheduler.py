@@ -56,12 +56,12 @@ def queue_due_analyses(paper_con, ai_con, load, now=None):
 
 def _is_fund(sym, pol):
     """Whether sym is an ETF: Tencent's quote says so; when the quote cannot be read, a symbol the holding rules treat as a fund
-    (a target weight or no cap) counts as one."""
+    (one with no cap) counts as one."""
     from .core import cn_data
     try:
         return cn_data.is_etf(sym)
     except QuantLabError:
-        return sym in pol["targets"] or sym in pol["uncapped"]
+        return sym in pol["uncapped"]
 
 
 def queue_holdings(ai_con, load, now=None):

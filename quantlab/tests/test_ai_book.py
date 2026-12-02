@@ -17,7 +17,7 @@ SNAP = {
     ],
 }
 PRICES = {"AAA": 150.0, "BBB": 60.0, "SGOV": 100.0}
-POL = policy.validate({"targets": {"AAA": 0.25}, "uncapped": ["BBB"], "cash_reserve": 0.10})
+POL = policy.validate({"uncapped": ["BBB"], "cash_reserve": 0.10})
 
 
 @pytest.fixture
@@ -50,7 +50,7 @@ def test_holdings_without_a_price_are_called_out_not_silently_dropped():
 def test_the_block_for_the_agents_says_what_is_held_and_the_rules(val):
     text = acct.render(acct.facts("AAA", val, POL))
     for part in ("holds 15 shares", "average cost", "of investable funds", "at most 25%", "must stay at or above 10%",
-                 "AAA 25%", "whole shares only", "by hand at a retail broker", "no options"):
+                 "whole shares only", "by hand at a retail broker", "no options"):
         assert part in text, part
     etf = acct.render(acct.facts("BBB", val, POL))
     assert "no single-holding cap applies to BBB" in etf

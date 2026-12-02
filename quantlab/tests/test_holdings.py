@@ -64,37 +64,33 @@ def test_valuation():
 
 
 def test_policy_validation():
-    assert policy.validate({"targets": {"aaa": 0.25}})["targets"] == {"AAA": 0.25}
+    assert policy.validate({"cash_reserve": 0.2})["cash_reserve"] == 0.2
     with pytest.raises(InvalidInput):
-        policy.validate({"targets": {"AAA": 0.5}})                      # above the fixed 25% cap
-    with pytest.raises(InvalidInput):
-        policy.validate({"targets": {"AAA": 0.25, "BBB": 0.25, "CCC": 0.25, "DDD": 0.25}, "cash_reserve": 0.2})  # 100% > 80%
-    with pytest.raises(InvalidInput):
-        policy.validate({"band": 0.0})
+        policy.validate({"cash_reserve": 1.5})
+    kept = policy.validate({"targets": {"AAA": 0.25}, "band": 0.1, "take_profit": True})
+    assert not {"targets", "band", "take_profit", "tp_gain_1"} & set(kept)   # rules that were removed are dropped
 
 
-def test_etfs_get_no_orders_and_cannot_have_targets(monkeypatch):
+def test_etfs_get_no_orders(monkeypatch):
     from quantlab.core import cn_data
     monkeypatch.setattr(cn_data, "is_etf", lambda s: s in {"AAA", "CCC"})
     prices = {"AAA": 150.0, "BBB": 25.0, "CCC": 40.0, **SG}
     v = review.valuation(SNAP, prices)
-    pol = policy.validate({"targets": {"CCC": 0.2}, "cash_reserve": 0.1, "min_trade_usd": 10})
+    pol = policy.validate({"cash_reserve": 0.1, "min_trade_usd": 10})
     assert review.fund_symbols({"AAA", "BBB", "CCC"}, pol) == {"AAA", "CCC"}
-    assert {p["symbol"] for p in review.proposals(v, pol, prices)[0]} == {"AAA", "CCC"}                       # without the ETF list: as before
+    assert {p["symbol"] for p in review.proposals(v, pol, prices)[0]} == {"AAA"}                       # without the ETF list: AAA is over the cap
     props = review.proposals(v, pol, prices, funds=review.fund_symbols({"AAA", "BBB", "CCC"}, pol))[0]
-    assert props == []  # AAA over cap, CCC has a target: both ETFs, no orders
+    assert props == []  # AAA is an ETF: no cap, no order
 
 
-def test_cap_trims_and_target_buys_within_the_cash_reserve():
+def test_cap_trims():
     prices = {"AAA": 150.0, "BBB": 25.0, "CCC": 40.0, **SG}
     v = review.valuation(SNAP, prices)                       # investable 3350; AAA is 67%
-    pol = policy.validate({"targets": {"CCC": 0.2}, "cash_reserve": 0.1, "min_trade_usd": 10})
+    pol = policy.validate({"cash_reserve": 0.1, "min_trade_usd": 10})
     props, notes = review.proposals(v, pol, prices)
-    by = {p["symbol"]: p for p in props}
-    assert by["AAA"]["side"] == "sell" and by["AAA"]["shares"] == 9          # 2250 - 837.5 = 1412.5 -> 9.4, nearest is 9 shares
-    assert "单只上限" in by["AAA"]["reason"]
-    assert by["CCC"]["side"] == "buy" and by["CCC"]["shares"] == 16           # 20% of 3350 = 670 -> 16 whole shares
-    assert [p["side"] for p in props] == ["sell", "buy"]
+    assert [(p["symbol"], p["side"]) for p in props] == [("AAA", "sell")]
+    assert props[0]["shares"] == 9                           # 2250 - 837.5 = 1412.5 -> 9.4, nearest is 9 shares
+    assert "超过单只上限" in props[0]["reason"]
 
 
 def test_selling_rounds_to_the_nearest_whole_share():
@@ -118,32 +114,18 @@ def test_broad_etfs_are_not_capped():
     v = review.valuation(SNAP, prices)                       # AAA is 67%
     pol = policy.validate({"uncapped": ["aaa"]})
     assert pol["uncapped"] == ["AAA", "SGOV"] and review.proposals(v, pol, prices)[0] == []
-    assert policy.validate({"targets": {"AAA": 0.6}, "uncapped": ["AAA"], "cash_reserve": 0.1})["targets"] == {"AAA": 0.6}
     assert "QQQM" in policy.load()["uncapped"] and "VOO" in policy.load()["uncapped"]   # the defaults
-
-
-def test_buys_scaled_to_cash_after_reserve():
-    prices = {"AAA": 150.0, "BBB": 25.0, "CCC": 40.0, **SG}
-    snap = with_cash(SNAP, 500)
-    v = review.valuation(snap, prices)                       # investable 2850; reserve 285; available 215
-    pol = policy.validate({"targets": {"CCC": 0.25}, "uncapped": ["AAA"], "cash_reserve": 0.1, "min_trade_usd": 10})
-    props, notes = review.proposals(v, pol, prices)
-    assert props == [{"symbol": "CCC", "side": "buy", "shares": 5, "price": 40.0, "value": 200.0, "reason": props[0]["reason"],
-                      "basis": props[0]["basis"]}]
-    assert any("缩减" in n for n in notes)
 
 
 def test_every_order_and_reminder_says_what_it_rests_on(monkeypatch):
     prices = {"AAA": 150.0, "BBB": 25.0, "CCC": 40.0, **SG}
     snap = with_cash(SNAP, 500)
     v = review.valuation(snap, prices)
-    pol = policy.validate({"targets": {"CCC": 0.25}, "uncapped": ["AAA"], "cash_reserve": 0.1, "min_trade_usd": 10})
-    info = {"dates": {"CCC": "2026-11-03"}, "source": "腾讯日线", "synced": "2026-11-04T03:00:00+00:00",
-            "checked": {"CCC": "已和第二来源核对一致"}}
+    pol = policy.validate({"cash_reserve": 0.1, "min_trade_usd": 10})
+    info = {"dates": {"AAA": "2026-11-03"}, "source": "腾讯日线", "synced": "2026-11-04T03:00:00+00:00", "checked": {"AAA": "已和第二来源核对一致"}}
     basis = review.proposals(v, pol, prices, info)[0][0]["basis"]
     # the rule, the figures that went into it, the data date and source, and the arithmetic
-    for part in ("规则", "CCC 2026-11-03 收盘价 $40.00", "腾讯日线", "已和第二来源核对一致", "2026-11-04T03:00:00",
-                 "可投资资金 $2850.00", "应持有 $712.50", "缩减", "折合 5 股"):
+    for part in ("单只上限", "AAA 2026-11-03 收盘价 $150.00", "腾讯日线", "已和第二来源核对一致", "2026-11-04T03:00:00", "可投资资金 $", "上限 $", "折合"):
         assert part in basis, part
     monkeypatch.setattr(signals, "ai_rating", lambda s: {"id": 3, "rating": "Sell", "trade_date": "2026-10-16"} if s == "BBB" else None)
     v = review.valuation(with_cash(SNAP, 0), {"AAA": 150.0, "BBB": 25.0})
@@ -152,13 +134,10 @@ def test_every_order_and_reminder_says_what_it_rests_on(monkeypatch):
     assert "#3" in next(x["basis"] for x in rem if x["kind"] == "AI")
 
 
-def test_no_order_inside_the_band_or_below_minimum():
+def test_no_order_below_the_minimum():
     prices = {"AAA": 150.0, "BBB": 25.0, **SG}
     v = review.valuation(SNAP, prices)
-    w = v["positions"][0]["weight"]
-    pol = policy.validate({"targets": {"AAA": min(1.0, round(w, 2))}, "uncapped": ["AAA", "BBB"], "cash_reserve": 0.0, "band": 0.05})
-    assert review.proposals(v, pol, prices)[0] == []
-    pol = policy.validate({"targets": {"BBB": 0.05}, "uncapped": ["AAA", "BBB"], "band": 0.01, "min_trade_usd": 500})
+    pol = policy.validate({"min_trade_usd": 5000})
     props, notes = review.proposals(v, pol, prices)
     assert props == [] and any("最小下单金额" in n for n in notes)
 
@@ -177,9 +156,9 @@ def test_reminders(monkeypatch):
 def test_review_and_decisions(monkeypatch):
     monkeypatch.setattr(ledger, "load", lambda refresh=False: {**SNAP, "synced": "2026-10-19T00:00:00+00:00"})
     monkeypatch.setattr(signals, "ai_rating", lambda s: None)
-    policy.save({"targets": {"CCC": 0.2}, "max_position": 0.4})
+    policy.save({"cash_reserve": 0.1})
     first = review.run(refresh=False, load=load, with_fundamentals=False)
-    assert {p["symbol"] for p in first["proposals"]} == {"AAA", "CCC"} and all(p["status"] == "pending" for p in first["proposals"])
+    assert {p["symbol"] for p in first["proposals"]} == {"AAA"} and all(p["status"] == "pending" for p in first["proposals"])
     assert first["price_date"] == "2026-10-16"                         # the close the review priced at
     pid = first["proposals"][0]["id"]
     assert review.decide(pid, True, "下周下单")["status"] == "approved"
@@ -189,7 +168,7 @@ def test_review_and_decisions(monkeypatch):
     con = review.connect()
     statuses = dict(con.execute("SELECT id, status FROM proposals WHERE review_id = ?", (first["id"],)).fetchall())
     con.close()
-    assert statuses[pid] == "approved" and "superseded" in statuses.values()   # older pending ones are replaced
+    assert statuses[pid] == "approved"                                         # a decision stays after the next review
     assert second["id"] == first["id"] + 1 and json.dumps(second, default=str)
 
 
@@ -255,12 +234,9 @@ def test_api(monkeypatch):
     c = TestClient(create_app())
     auth = {"Authorization": "Bearer test-token"}
     assert c.get("/api/holdings/review", headers=auth).status_code == 404
-    assert c.put("/api/holdings/policy", json={"targets": {"CCC": 0.5}}, headers=auth).status_code == 400
-    assert c.put("/api/holdings/policy", json={"targets": {"CCC": 0.2}, "max_position": 0.4}, headers=auth).json()["targets"] == {"CCC": 0.2}
+    assert c.put("/api/holdings/policy", json={"cash_reserve": 1.5}, headers=auth).status_code == 400
+    assert c.put("/api/holdings/policy", json={"cash_reserve": 0.2}, headers=auth).json()["cash_reserve"] == 0.2
     from quantlab.core import cn_data
-    monkeypatch.setattr(cn_data, "is_etf", lambda s: s == "CCC")
-    r2 = c.put("/api/holdings/policy", json={"targets": {"CCC": 0.2}}, headers=auth)
-    assert r2.status_code == 400 and "ETF" in r2.text
     monkeypatch.setattr(cn_data, "is_etf", lambda s: False)
     r = c.post("/api/holdings/review", headers=auth)
     assert r.status_code == 200, r.text
@@ -310,57 +286,6 @@ def test_the_position_cap_is_fixed_at_25_percent():
     policy.path().parent.mkdir(parents=True, exist_ok=True)
     policy.path().write_text(json.dumps(pol), encoding="utf-8")                 # an old file with a looser cap is overruled
     assert policy.load()["max_position"] == 0.25
-
-
-def test_take_profit_first_step_sells_a_third_at_plus_50_percent():
-    assert tp_props(140.0) == []                                                # +40%: not yet
-    (o,) = tp_props(160.0)                                                      # +60%
-    assert (o["side"], o["shares"]) == ("sell", 3) and o["reason"].startswith("止盈第 1 档（+50%）")
-    assert "止盈" in o["basis"] and "规则：止盈" in o["basis"]
-
-
-def test_take_profit_second_step_and_each_step_only_once():
-    (o,) = tp_props(220.0)                                                      # +120%: the second step
-    assert o["reason"].startswith("止盈第 2 档（+100%）")
-    assert tp_props(160.0, {"AAA": {1}}) == []                                  # step 1 already taken
-    assert tp_props(220.0, {"AAA": {1}})[0]["reason"].startswith("止盈第 2 档")  # step 2 still open
-    assert tp_props(220.0, {"AAA": {2}}) == []                                  # taking step 2 covers step 1 as well
-    assert tp_props(160.0, {"AAA": {2}}) == []                                  # and a fall back does not re-open them
-
-
-def test_take_profit_leaves_broad_etfs_alone_and_can_be_switched_off():
-    assert tp_props(220.0, uncapped=["AAA"]) == []
-    assert tp_props(220.0, take_profit=False) == []
-
-
-def test_take_profit_settings_are_checked():
-    with pytest.raises(InvalidInput):
-        policy.validate({"tp_gain_1": 1.0, "tp_gain_2": 0.5})                   # the second step must be higher
-    with pytest.raises(InvalidInput):
-        policy.validate({"tp_sell_1": 0.0})
-
-
-def test_steps_taken_are_remembered_until_the_stock_is_bought_again():
-    pol = policy.load()
-    con = review.connect()
-    with con:
-        con.execute("INSERT INTO reviews (at, synced, data) VALUES ('t', NULL, '{}')")
-        for status, day in (("approved", "2026-10-05T01:00:00+00:00"), ("rejected", "2026-10-06T01:00:00+00:00")):
-            con.execute("INSERT INTO proposals (review_id, symbol, side, shares, price, value, reason, basis, status, decided_at) "
-                        "VALUES (1, 'AAA', 'sell', 3, 160, 480, ?, '', ?, ?)", ("%s：现价比平均成本高 60%%" % review.tp_tag(1, pol), status, day))
-    con.close()
-    assert review.take_profit_done(TP_SNAP, pol) == {"AAA": {1}}                # only the approved one counts
-    later = {**TP_SNAP, "trades": TP_SNAP["trades"] + [{"date": "2026-10-20", "side": "buy", "symbol": "AAA", "shares": 5, "price": 150}]}
-    assert review.take_profit_done(later, pol) == {}                            # bought again after: the steps start over
-
-
-# ---- the ledger keeps no cash: SGOV is the cash
-def test_cash_is_the_sgov_position_and_cash_records_are_ignored():
-    snap = {**with_cash(SNAP, 2000), "cash": [{"currency": "USD", "amount": 99999}]}    # an old cash record is not read
-    v = review.valuation(snap, {"AAA": 150.0, "BBB": 25.0, **SG})
-    assert v["cash"] == 2000 and v["stocks"] == 15 * 150 + 4 * 25                       # stocks leave SGOV out
-    assert v["investable"] == pytest.approx(2350 + 2000) and v["cash_weight"] == pytest.approx(2000 / 4350)
-    assert [p["symbol"] for p in v["positions"]].count("SGOV") == 1                       # and SGOV is still a listed holding
 
 
 def test_sgov_is_never_capped_trimmed_or_taken_profit_on_and_is_always_in_the_uncapped_list():

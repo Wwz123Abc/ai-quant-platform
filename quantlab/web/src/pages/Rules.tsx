@@ -12,12 +12,11 @@ export type Anomaly = { level: "error" | "warn" | "info"; group: string; title: 
 const LEVEL_TEXT = { error: "违反规则", warn: "需要留意", info: "信号提醒" } as const;
 
 /** Everything in the latest check that conflicts with your rules or with itself: breaches, rules that clash with each other,
- *  data that disagrees or is missing, take-profit steps reached, and the signals that argue with a holding. */
+ *  data that disagrees or is missing, and the signals that argue with a holding. */
 export function anomalies(r: HoldingsReview): Anomaly[] {
   const v = r.valuation, pol = r.policy;
   const out: Anomaly[] = [];
   const uncapped = new Set(pol.uncapped ?? []);
-  const targets = pol.targets ?? {};
   const order = (sym: string) => r.proposals.find((o) => o.symbol === sym && o.status === "pending");
   const orderText = (sym: string) => {
     const o = order(sym);
@@ -30,29 +29,6 @@ export function anomalies(r: HoldingsReview): Anomaly[] {
   }
   if (v.cash_weight != null && v.cash_weight < pol.cash_reserve - 1e-9) {
     out.push({ level: "error", group: "现金", title: `现金（活期 + SGOV）只占 ${pctPlain(v.cash_weight)}，低于储备 ${pctPlain(pol.cash_reserve, 0)}`, detail: `至少要有 ${money(pol.cash_reserve * v.investable)}，现在 ${money(v.cash)}。买入会被暂停，直到现金回到储备以上。` });
-  }
-  for (const [sym, t] of Object.entries(targets)) {
-    const w = v.positions.find((p) => p.symbol === sym)?.weight ?? 0;
-    if (Math.abs(w - t) > pol.band + 1e-9) {
-      out.push({ level: "error", group: "仓位", title: `${sym} 占 ${pctPlain(w)}，目标 ${pctPlain(t, 0)}，偏离超过 ${pctPlain(pol.band, 0)} 的区间`, detail: orderText(sym) });
-    }
-    if (!uncapped.has(sym) && t > MAX_POSITION + 1e-9) {
-      out.push({ level: "error", group: "规则冲突", title: `${sym} 的目标 ${pctPlain(t, 0)} 高于单只上限 ${pctPlain(MAX_POSITION, 0)}`, detail: "两条规则互相矛盾：这只股票永远买不到目标。把目标降到 25% 以内，或确认它是宽基 ETF 并加进“不设上限的代码”。" });
-    }
-  }
-  const tsum = Object.values(targets).reduce((a, b) => a + b, 0);
-  if (tsum + pol.cash_reserve > 1 + 1e-9) {
-    out.push({ level: "error", group: "规则冲突", title: `目标合计 ${pctPlain(tsum, 0)} 加现金储备 ${pctPlain(pol.cash_reserve, 0)} 超过 100%`, detail: "目标不可能同时满足：减少目标或降低现金储备。" });
-  }
-  for (const o of r.proposals.filter((x) => x.status === "pending" && x.reason.startsWith("止盈"))) {
-    out.push({ level: "warn", group: "止盈", title: `${o.symbol} 到了止盈档：${o.reason.split("：")[0]}`, detail: `${o.reason.split("：").slice(1).join("：")}。建议卖出 ${o.shares} 股（约 ${money(o.value)}）。`, basis: o.basis });
-  }
-  if (pol.take_profit) {
-    for (const p of v.positions) {
-      if (!uncapped.has(p.symbol) && p.gain != null && p.gain >= pol.tp_gain_1 && !order(p.symbol)) {
-        out.push({ level: "info", group: "止盈", title: `${p.symbol} 比成本高 ${pctPlain(p.gain, 0)}，已过止盈线，这次没有止盈订单`, detail: "这一档你已经确认过，或者按整股、最小下单金额算出来不到 1 股。再买入这只股票后，止盈会重新计。" });
-      }
-    }
   }
   for (const m of r.reminders) {
     if (m.kind === "核对" && m.text.startsWith("没能核对")) out.push({ level: "info", group: "数据", title: `${m.symbol} 价格核对没做成`, detail: m.text + "。不是价格有问题，只是这次没核对上，下次检查会再试。", basis: m.basis });
@@ -162,12 +138,9 @@ export function Anomalies({ r }: { r: HoldingsReview }) {
 function toForm(p: HoldingsPolicy): Record<string, string> {
   const pct = (v: number | undefined) => String(Math.round((v ?? 0) * 1000) / 10);
   return {
-    targets: Object.entries(p.targets ?? {}).map(([s, w]) => `${s}:${pct(w)}`).join(", "),
-    band: pct(p.band), cash_reserve: pct(p.cash_reserve),
+    cash_reserve: pct(p.cash_reserve),
     min_trade_usd: String(p.min_trade_usd ?? 50), whole_shares: p.whole_shares === false ? "0" : "1",
     alert_drawdown_from_cost: pct(p.alert_drawdown_from_cost), alert_drawdown_from_high: pct(p.alert_drawdown_from_high),
-    take_profit: p.take_profit === false ? "0" : "1",
-    tp_gain_1: pct(p.tp_gain_1), tp_sell_1: pct(p.tp_sell_1), tp_gain_2: pct(p.tp_gain_2), tp_sell_2: pct(p.tp_sell_2),
   };
 }
 
@@ -175,15 +148,6 @@ function PolicyCard({ investable }: { investable?: number }) {
   const pol = useQuery({ queryKey: ["hpolicy"], queryFn: () => api<HoldingsPolicy>("/api/holdings/policy") });
   if (!pol.data) return <div className="card"><h2>规则设置</h2><ErrorBox error={pol.error} /><p className="empty">正在读取…</p></div>;
   return <PolicyForm key={JSON.stringify(pol.data)} initial={pol.data} investable={investable} />;
-}
-
-export function parseTargets(text: string): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const part of text.split(/[,，\s]+/).filter(Boolean)) {
-    const [sym, w] = part.split(/[:：]/);
-    if (sym && w && Number.isFinite(Number(w))) out[sym.toUpperCase()] = Number(w) / 100;
-  }
-  return out;
 }
 
 export function PolicyForm({ initial, investable }: { initial: HoldingsPolicy; investable?: number }) {
@@ -199,10 +163,9 @@ export function PolicyForm({ initial, investable }: { initial: HoldingsPolicy; i
   function submit(e: FormEvent) {
     e.preventDefault();
     save.mutate({
-      targets: parseTargets(form.targets ?? ""), band: pct("band"), max_position: MAX_POSITION, cash_reserve: pct("cash_reserve"),
+      max_position: MAX_POSITION, cash_reserve: pct("cash_reserve"),
       min_trade_usd: n("min_trade_usd"), whole_shares: form.whole_shares === "1",
       alert_drawdown_from_cost: pct("alert_drawdown_from_cost"), alert_drawdown_from_high: pct("alert_drawdown_from_high"),
-      take_profit: form.take_profit === "1", tp_gain_1: pct("tp_gain_1"), tp_sell_1: pct("tp_sell_1"), tp_gain_2: pct("tp_gain_2"), tp_sell_2: pct("tp_sell_2"),
     });
   }
   const inv = investable ?? 0;
