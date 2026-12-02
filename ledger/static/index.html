@@ -61,6 +61,8 @@ h2 { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 20px
 .navlink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .navrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .navrow .navlink { margin-top: 0; }
+.an-form { display: flex; gap: 8px; margin: 0; padding: 0; border: 0; background: transparent; }
+.an-form input { width: 120px; padding: 5px 10px; font-size: 13px; }
 button.navlink { font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
 .navlink[hidden] { display: none; }
 .jump { display: flex; gap: 6px; margin-top: 12px; overflow-x: auto; scrollbar-width: none; }
@@ -507,6 +509,7 @@ body::before {
     <div class="navrow" id="navRow">
       <button class="navlink primary" type="button" id="entryBtn">＋ 记一笔</button>
       <button class="navlink" type="button" id="refreshBtn">↻ 刷新数据</button>
+      <form class="an-form" id="anForm" hidden><input id="anSym" type="text" maxlength="10" required placeholder="例如 NVDA" aria-label="股票代码" autocomplete="off" autocapitalize="characters"><button class="navlink" type="submit">分析</button></form>
     </div>
     <p class="status" id="status">正在读取记录…</p>
   </header>
@@ -3051,8 +3054,15 @@ TAL|好未来|TAL Education
 
   // ---------- 个股分析 (the quant app's page, framed; only for the account that may open it) and the 读书清单 ----------
   fetch("/api/auth", { credentials: "same-origin" }).then((r) => r.json()).then((a) => {
-    if (a && a.platform) { $("#anFrame").src = "/analyze?embed=1"; $("#anSec").hidden = false; }
+    if (a && a.platform) { $("#anFrame").src = "/analyze?embed=1"; $("#anSec").hidden = false; $("#anForm").hidden = false; }
   }).catch(() => {});
+  $("#anForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const sym = $("#anSym").value.trim().toUpperCase();
+    if (!sym) return;
+    $("#anFrame").src = "/analyze?embed=1&symbol=" + encodeURIComponent(sym);   // the analysis page runs it
+    $("#anSec").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
   window.addEventListener("message", (e) => {
     if (e.origin === location.origin && e.data && e.data.quantlabHeight > 0) $("#anFrame").style.height = Math.ceil(e.data.quantlabHeight) + 4 + "px";
   });

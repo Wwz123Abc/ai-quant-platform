@@ -80,6 +80,7 @@ function MaRules({ ma }: { ma: NonNullable<Analysis["ma_rules"]> }) {
 }
 
 export default function Analyze() {
+  const embed = document.documentElement.dataset.embed === "1";   // shown in the ledger home page, which has the code box beside its refresh button
   const [params, setParams] = useSearchParams();
   const fromLink = (params.get("symbol") ?? "").trim().toUpperCase();
   const [symbol, setSymbol] = useState(fromLink);
@@ -124,14 +125,18 @@ export default function Analyze() {
   return (
     <>
       <PageHead title="个股分析">按你的规则判断能不能买、最多买多少；其余信息（含 AI 评级）只供参考，不是买卖建议。</PageHead>
-      <div className="card">
-        <form className="params" onSubmit={submit}>
-          <Field label="代码"><input value={symbol} onChange={(e) => setSymbol(e.target.value)} required maxLength={10} placeholder="例如 NVDA" /></Field>
-          <button className="primary" type="submit" disabled={run.isPending}>{run.isPending ? "分析中…" : "分析"}</button>
-          {r ? <button type="button" onClick={home}>回到持仓一览</button> : null}
-        </form>
-        <ErrorBox error={run.error} />
-      </div>
+      {embed && !run.error && !r ? null : (
+        <div className="card">
+          {embed ? (r ? <button type="button" onClick={home}>回到持仓一览</button> : null) : (
+            <form className="params" onSubmit={submit}>
+              <Field label="代码"><input value={symbol} onChange={(e) => setSymbol(e.target.value)} required maxLength={10} placeholder="例如 NVDA" /></Field>
+              <button className="primary" type="submit" disabled={run.isPending}>{run.isPending ? "分析中…" : "分析"}</button>
+              {r ? <button type="button" onClick={home}>回到持仓一览</button> : null}
+            </form>
+          )}
+          <ErrorBox error={run.error} />
+        </div>
+      )}
       {!r && !run.isPending ? <AnalyzeHome recent={recent} onPick={go} /> : null}
       {r ? (
         <>
