@@ -31,7 +31,7 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter basename={BASE || undefined}>
+      <BrowserRouter>{/* the pages are at /rules and /analyze; only the assets and the API live under the base path */}
         <App />
       </BrowserRouter>
     </QueryClientProvider>

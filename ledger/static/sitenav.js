@@ -4,13 +4,13 @@
   "use strict";
   var ITEMS = [
     { label: "持仓账本", href: "/", exact: true },
-    { label: "持仓规则", href: "/lab/rules", lab: true },
-    { label: "个股分析", href: "/lab/analyze", lab: true },
+    { label: "持仓规则", href: "/rules", lab: true },
+    { label: "个股分析", href: "/analyze", lab: true },
     { label: "读书清单", href: "/reading" },
     { label: "账号", href: "/account" },
   ];
   var path = location.pathname.replace(/\/index\.html$/, "/");
-  var inLab = path.indexOf("/lab") === 0;
+  var inLab = /^\/(rules|analyze)(\/|$)/.test(path);   // the holdings pages: /rules and /analyze
 
   function active(it) {
     return it.exact ? path === it.href : path === it.href || path.indexOf(it.href + "/") === 0;
