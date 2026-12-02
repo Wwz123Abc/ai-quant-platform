@@ -245,10 +245,6 @@ export function PolicyForm({ initial, investable }: { initial: HoldingsPolicy; i
         {row("不设上限的代码", "uncapped", <input className="wide" value={form.uncapped ?? ""} onChange={set("uncapped")} placeholder="例如 VOO, QQQM" />,
           <>宽基指数 ETF，不受 25% 上限限制，也不止盈（逗号隔开）。个股、行业或杠杆 ETF 不要放进来。</>)}
         {row("现金储备", "cash reserve", input("cash_reserve", "%"), <>现金（账本的活期美元 + SGOV）至少占这么多，买入不会把现金用到这条线以下；不够时要先卖出别的。{inv > 0 ? <> 现在至少留 <b>{money(pct("cash_reserve") * inv)}</b>。</> : null}</>)}
-        {row("最小下单金额", "minimum trade", input("min_trade_usd", "美元"), <>算出来的调整不到这个金额就不提议。</>)}
-        {row("按整股", "whole shares", <select value={form.whole_shares} onChange={set("whole_shares")}><option value="1">是</option><option value="0">否（碎股）</option></select>,
-          <>买入向下取整，卖出取最接近规则的整数股。</>)}
-        <h3 className="rule-group">提醒线（只提醒，不生成订单）</h3>
         {row("低于成本", "drawdown from cost", input("alert_drawdown_from_cost", "%"), <>现价比平均成本低这么多就提醒。成本 $100 的股票，跌到 <b>${(100 * (1 - pct("alert_drawdown_from_cost"))).toFixed(0)}</b> 以下。</>)}
         <button type="submit" disabled={save.isPending}>保存规则</button>
       </form>
