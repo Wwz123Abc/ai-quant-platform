@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys the ledger (app.py and static/) at the current commit to the server, in one go:
+# Deploys the ledger (app.py, rules.py and static/) at the current commit to the server, in one go:
 #   1. refuses unless the working copy of ledger/ is committed, and unless every file on the server is exactly the
 #      one from the last deployed commit (recorded on the server), so nothing changed by hand is overwritten
 #   2. backs up the running files and the database on the server
@@ -22,7 +22,7 @@ say() { printf '%s\n' "$*"; }
 fail() { printf '部署中止：%s\n' "$*" >&2; exit 1; }
 
 git diff --quiet HEAD -- . || fail "ledger/ 里有没提交的改动，先提交再部署"
-mapfile -t FILES < <(git ls-files app.py static)
+mapfile -t FILES < <(git ls-files app.py rules.py static)
 [ "${#FILES[@]}" -gt 1 ] || fail "没有找到要部署的文件"
 
 # 1. what the server runs must be a commit we know, file for file
@@ -40,14 +40,14 @@ for f in "${FILES[@]}"; do
   fi
 done
 [ -z "$DRIFT" ] || fail "服务器上这些文件和提交 ${BASE:0:7} 不一致，可能被手动改过：$DRIFT"
-CHANGED=$(git diff --name-only "$BASE" HEAD -- app.py static | sed "s#^$REPO_PATH/##")
+CHANGED=$(git diff --name-only "$BASE" HEAD -- app.py rules.py static | sed "s#^$REPO_PATH/##")
 [ -n "$CHANGED" ] || { say "服务器已经是 ${COMMIT:0:7}，没有要部署的改动。"; exit 0; }
 say "从 ${BASE:0:7} 部署到 ${COMMIT:0:7}，改动：$(echo $CHANGED)"
 
 # 2-3. upload, back up, install, restart, check; roll back on failure
 TS=$(date +%Y%m%d-%H%M%S)
 PKG="/tmp/ledger-$TS.tgz"
-git -C "$(git rev-parse --show-toplevel)" archive --format=tar.gz -o "${TMPDIR:-/tmp}/ledger-$TS.tgz" "HEAD:$REPO_PATH" app.py static
+git -C "$(git rev-parse --show-toplevel)" archive --format=tar.gz -o "${TMPDIR:-/tmp}/ledger-$TS.tgz" "HEAD:$REPO_PATH" app.py rules.py static
 scp -q "${TMPDIR:-/tmp}/ledger-$TS.tgz" "$HOST:$PKG"
 rm -f "${TMPDIR:-/tmp}/ledger-$TS.tgz"
 
@@ -56,11 +56,12 @@ set -euo pipefail
 cd "$DIR"
 BK="page-backups/deploy-$TS"
 mkdir -p "$BK/static" /tmp/ledger-stage-$TS
-cp -p app.py "$BK/"; cp -p static/* "$BK/static/"
+cp -p app.py rules.py "$BK/" 2>/dev/null || cp -p app.py "$BK/"; cp -p static/* "$BK/static/"
 runuser -u stockledger -- python3 app.py backup >/dev/null
 tar -xzf "$PKG" -C /tmp/ledger-stage-$TS
-python3 -m py_compile /tmp/ledger-stage-$TS/app.py
+python3 -m py_compile /tmp/ledger-stage-$TS/app.py /tmp/ledger-stage-$TS/rules.py
 install -o root -g root -m 644 /tmp/ledger-stage-$TS/app.py app.py
+install -o root -g root -m 644 /tmp/ledger-stage-$TS/rules.py rules.py
 for f in /tmp/ledger-stage-$TS/static/*; do install -o root -g root -m 644 "$f" "static/$(basename "$f")"; done
 rm -rf /tmp/ledger-stage-$TS "$PKG"
 # Always restart: a page-only deploy costs a second of downtime, and the running process can never lag behind app.py.
@@ -79,7 +80,7 @@ if healthy && [ "$(date -d "$STARTED" +%s)" -ge "$(stat -c %Y app.py)" ]; then
   echo "$TS $COMMIT ok" >> deploy.log
   echo "已部署并通过检查；上一版保存在 $DIR/$BK"
 else
-  cp -p "$BK/app.py" app.py; cp -p "$BK"/static/* static/
+  cp -p "$BK/app.py" app.py; [ -f "$BK/rules.py" ] && cp -p "$BK/rules.py" rules.py || rm -f rules.py; cp -p "$BK"/static/* static/
   systemctl restart stock-ledger
   echo "$TS $COMMIT rolled-back" >> deploy.log
   echo "检查没通过，已回到上一版（$BK）" >&2
