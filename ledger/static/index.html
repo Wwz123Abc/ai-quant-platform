@@ -1096,12 +1096,12 @@ TAL|好未来|TAL Education
   const pct = (n) => (n > 0.004 ? "+" : n < -0.004 ? "−" : "") + nf2.format(Math.abs(n)) + "%";
   const tone = (n) => (n > 0.004 ? "up" : n < -0.004 ? "down" : "");
   // A small second line under an amount: its RMB value (HK stocks also get the USD value first).
-  const usdCap = (n, ccy, sgn) => ((ccy === "HKD" || ccy === "CNY") && n != null ? '<span class="cap">≈ ' + (sgn ? signed : money)(toUSD(n, ccy)) + "</span>" : "");
-  // a small "≈ ¥1,234" under an amount (usd), at the ledger's USD/CNY rate; sgn shows a + or − sign
+  const usdCap = (n, ccy, sgn) => ((ccy === "HKD" || ccy === "CNY") && n != null ? '<span class="cap">' + (sgn ? signed : money)(toUSD(n, ccy)) + "</span>" : "");
+  // a small "¥1,234" under an amount (usd), at the ledger's USD/CNY rate; sgn shows a + or − sign
   const cnyText = (usd, sgn) => {
     if (usd == null || !Number.isFinite(usd)) return "";
     const y = Math.abs(usd * (state.cny || CNY_FALLBACK)), sign = Math.abs(usd) < 0.005 ? "" : usd < 0 ? "−" : sgn ? "+" : "";
-    return "≈ " + sign + "¥" + (y >= 100 ? Math.round(y).toLocaleString("en-US") : nf2.format(y));
+    return sign + "¥" + (y >= 100 ? Math.round(y).toLocaleString("en-US") : nf2.format(y));
   };
   const cnyCap = (usd, sgn) => (usd == null || !Number.isFinite(usd) ? "" : '<span class="cap">' + cnyText(usd, sgn) + "</span>");
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -2048,7 +2048,7 @@ TAL|好未来|TAL Education
     tag.className = "q-tag" + (live ? " live" : "");
     tag.textContent = live ? "盘中 · 自动更新" : date ? md(date) + " 收盘" : "";
     $("#qVal").textContent = money(q.value);
-    $("#qCny").textContent = cnyText(q.value) + (q.withPrev ? " · 当日 " + cnyText(q.change, true).replace("≈ ", "") : "");
+    $("#qCny").textContent = cnyText(q.value) + (q.withPrev ? " · 当日 " + cnyText(q.change, true) : "");
     const chg = $("#qChg");
     chg.className = "q-chg " + tone(q.change);
     chg.textContent = q.withPrev ? signed(q.change) + (q.pct != null ? "  " + pct(q.pct) : "") : "";
