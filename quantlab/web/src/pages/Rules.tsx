@@ -206,7 +206,6 @@ export function PolicyForm({ initial, investable }: { initial: HoldingsPolicy; i
     });
   }
   const inv = investable ?? 0;
-  const parsed = parseTargets(form.targets ?? "");
   const input = (k: string, unit: string) => (
     <label className="inl"><input type="number" step="any" min={0} value={form[k] ?? ""} onChange={set(k)} /> <span>{unit}</span></label>
   );
@@ -216,9 +215,6 @@ export function PolicyForm({ initial, investable }: { initial: HoldingsPolicy; i
       <div className="rule-text">{text}</div>
     </div>
   );
-  // the take-profit example: 10 shares bought at $100
-  const s1 = Math.round(10 * pct("tp_sell_1")), s2 = Math.round((10 - s1) * pct("tp_sell_2"));
-  const p1 = 100 * (1 + pct("tp_gain_1")), p2 = 100 * (1 + pct("tp_gain_2"));
   return (
     <div className="card">
       <h2>规则设置</h2>
@@ -226,21 +222,9 @@ export function PolicyForm({ initial, investable }: { initial: HoldingsPolicy; i
       <h3 className="rule-group">固定规则（不能改）</h3>
       <div className="rule">
         <div className="rule-in"><div className="rule-name">单只上限<small>position cap</small></div><b className="fixed">{pctPlain(MAX_POSITION, 0)}</b></div>
-        <div className="rule-text">任何一只个股占可投资资金不超过 25%，超出的部分会提议卖出。ETF 例外：系统自动识别，不设上限，也不止盈。{inv > 0 ? <> 按现在的资金 {money(inv)}，单只最多约 <b>{money(MAX_POSITION * inv)}</b>。</> : null}</div>
+        <div className="rule-text">任何一只个股占可投资资金不超过 25%，超出的部分会提议卖出。ETF 例外：系统自动识别，不设上限。{inv > 0 ? <> 按现在的资金 {money(inv)}，单只最多约 <b>{money(MAX_POSITION * inv)}</b>。</> : null}</div>
       </div>
       <form onSubmit={submit}>
-        <h3 className="rule-group">止盈</h3>
-        {row("止盈开关", "take profit", <select value={form.take_profit} onChange={set("take_profit")}><option value="1">开</option><option value="0">关</option></select>,
-          <>分两档：现价涨到<b>平均成本</b>的某个幅度，就卖掉一部分股数，把利润落袋，剩下的继续拿着。只对个股，宽基 ETF 不止盈；每一档每次买入只提议一次，再买入这只股票后重新计。</>)}
-        {row("第一档", "step 1", <div className="two">{input("tp_gain_1", "% 涨幅")}{input("tp_sell_1", "% 股数")}</div>,
-          <>涨到成本的 +{n("tp_gain_1") || 0}% 时，卖掉当时股数的 {n("tp_sell_1") || 0}%。</>)}
-        {row("第二档", "step 2", <div className="two">{input("tp_gain_2", "% 涨幅")}{input("tp_sell_2", "% 股数")}</div>,
-          <>涨到成本的 +{n("tp_gain_2") || 0}% 时，再卖掉当时股数的 {n("tp_sell_2") || 0}%（必须比第一档高）。例：10 股、成本 $100，涨到 ${p1.toFixed(0)} 卖 {s1} 股，涨到 ${p2.toFixed(0)} 再卖 {s2} 股，剩 {10 - s1 - s2} 股继续持有。</>)}
-        <p className="hint">为什么这样设计：不预测顶部，只在大幅盈利后分批落袋，和 25% 上限互补（上限管“太集中”，止盈管“赚了不落袋”）。我们测过的均线卖出规则没有一条胜过一直持有，所以没有用“跌破某条线就清仓”这类规则。分批止盈会在大涨的股票上少赚一些，换的是把一部分利润锁住；不想要就把开关关掉。</p>
-        <h3 className="rule-group">仓位和现金储备</h3>
-        {row("目标仓位", "target weight", <input className="wide" value={form.targets ?? ""} onChange={set("targets")} placeholder="例如 NVDA:10, ORCL:10" />,
-          <>可不填，只给个股设；ETF 不参与买卖建议，不能设目标。格式“代码:百分比”，逗号隔开；不填的股票只受上限约束。{Object.keys(parsed).length ? <> 现在合计 {(Object.values(parsed).reduce((a, b) => a + b, 0) * 100).toFixed(0)}%{Object.entries(parsed).map(([s, w]) => `，${s} ${inv > 0 ? money(w * inv) : "—"}`)}。</> : null}</>)}
-        {row("再平衡区间", "rebalancing band", input("band", "个百分点"), <>只对设了目标的股票：偏离目标超过这个距离才买卖回目标，免得为小偏差反复下单。</>)}
         {row("现金储备", "cash reserve", input("cash_reserve", "%"), <>现金（账本的活期美元 + SGOV）至少占这么多，买入不会把现金用到这条线以下；不够时要先卖出别的。{inv > 0 ? <> 现在至少留 <b>{money(pct("cash_reserve") * inv)}</b>。</> : null}</>)}
         {row("低于成本", "drawdown from cost", input("alert_drawdown_from_cost", "%"), <>现价比平均成本低这么多就提醒。成本 $100 的股票，跌到 <b>${(100 * (1 - pct("alert_drawdown_from_cost"))).toFixed(0)}</b> 以下。</>)}
         <button type="submit" disabled={save.isPending}>保存规则</button>

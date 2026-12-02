@@ -73,13 +73,13 @@ describe("异常与冲突", () => {
 });
 
 describe("规则设置", () => {
-  it("shows the cap as fixed and explains take profit with figures", () => {
+  it("shows the cap as fixed, and has no setting for take profit, targets, the band or the uncapped list", () => {
     const html = renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><PolicyForm initial={POLICY} investable={2500} /></QueryClientProvider>);
     expect(html).toContain("固定规则（不能改）");
     expect(html).toContain("<b class=\"fixed\">25%</b>");
     expect(html).toContain("<b>$625</b>");                                  // 25% of $2,500
-    expect(html).toContain("涨到 $150 卖 3 股，涨到 $200 再卖 2 股，剩 5 股继续持有");
     expect(html).not.toContain("单只上限（%）");                            // no input for the cap
+    for (const gone of ["止盈", "目标仓位", "再平衡区间", "不设上限的代码", "最小下单金额", "按整股"]) expect(html).not.toContain(gone);
   });
 });
 
