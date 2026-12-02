@@ -344,17 +344,6 @@ footer p { margin: 0 0 6px; }
   .cal-grid { gap: 3px; }
   .cal-grid .c { min-height: 46px; padding: 3px 4px; }
   .cal-grid .c .v { font-size: 11px; }
-  /* Demand deposits on phones as a card: name and balance, then when it was updated and the actions */
-  #cash { min-width: 0; }
-  #cash thead { display: none; }
-  #cash tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name usd" "date date" "acts acts"; align-items: center; gap: 6px 12px; padding: 10px 12px; }
-  #cash tbody td { border: 0; padding: 0; white-space: normal; text-align: left; }
-  #cash td:nth-child(1) { grid-area: name; }
-  #cash td:nth-child(2) { grid-area: usd; }
-  #cash td:nth-child(3) { grid-area: date; font-size: 13px; color: var(--muted); }
-  #cash td:nth-child(4) { grid-area: acts; }
-  #cash td.empty { grid-area: auto; grid-column: 1 / -1; }
-  #cash input.px { width: 110px; padding: 8px 8px; }
   #log { min-width: 0; }
   #log thead { display: none; }
   #log tbody tr:not(.mon) { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "sym amt" "meta meta" "note acts"; gap: 4px 12px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
@@ -424,6 +413,17 @@ body { background: linear-gradient(var(--paper-a), var(--paper-b)) fixed; }
 .rules b { font-size: 18px; color: var(--muted); letter-spacing: .3em; font-weight: 400; }
 .rules ul { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 15px; }
 .rules li::before { content: "◆ "; color: var(--accent); font-size: 10px; vertical-align: 2px; }
+/* 个股分析 sits in the page as a frame of the quant app's own page; 读书清单 is a plain list in the gap at the right of the column (below the column on a narrow screen) */
+.an-frame { display: block; width: 100%; height: 480px; border: 0; background: transparent; color-scheme: dark; }
+.readside { margin-top: 8px; padding: 10px 14px; border: 1px solid var(--glass-edge); border-radius: 10px; background: var(--glass); }
+.readside h2 { margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--muted); letter-spacing: .1em; }
+.readside ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.readside label { display: flex; align-items: flex-start; gap: 8px; padding: 3px 0; font-size: 13.5px; line-height: 1.45; cursor: pointer; }
+.readside input { margin-top: 3px; accent-color: var(--accent); flex: none; }
+.readside li.done label span { color: var(--muted); text-decoration: line-through; }
+@media (min-width: 1420px) {
+  .readside { position: fixed; z-index: 1; left: calc(50% + 460px + 28px); top: 120px; width: 220px; max-height: calc(100vh - 160px); overflow-y: auto; margin: 0; }
+}
 /* Frosted glass: the white boxes are see-through and blur what is behind them, so the ink background shows and the text stays readable. */
 :root { --glass: rgba(255, 255, 255, .5); --glass-soft: rgba(255, 255, 255, .38); --glass-edge: rgba(255, 255, 255, .55); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --glass: rgba(25, 33, 42, .5); --glass-soft: rgba(25, 33, 42, .38); --glass-edge: rgba(255, 255, 255, .08); } }
@@ -617,18 +617,6 @@ body::before {
     </div>
   </section>
 
-  <section aria-labelledby="cash-h">
-    <div class="head-row">
-      <div class="title"><h2 id="cash-h">活期存款</h2><details class="help"><summary aria-label="活期存款怎么算">?</summary><div class="help-body"><p>汇丰美元活期账户的余额，只记美元一个币种。</p><p>余额计入现资产和资产占比（有固定本金时），也方便和银行 App 对数；不计入盈亏，盈亏只看股票的买卖。余额变了，直接在表里改数字。</p></div></details></div>
-      <p class="hint" id="cashSum"></p>
-    </div>
-    <div class="table-wrap">
-      <table id="cash">
-        <thead><tr><th>账户</th><th class="num">美元</th><th>更新于</th><th></th></tr></thead>
-        <tbody><tr><td colspan="4" class="empty">正在读取…</td></tr></tbody>
-      </table>
-    </div>
-  </section>
 
   <dialog id="entry" aria-labelledby="entry-h">
     <div class="dlg-head">
@@ -740,6 +728,11 @@ body::before {
     </div>
   </dialog>
 
+  <section aria-labelledby="an-h" id="anSec" hidden>
+    <div class="head-row"><h2 id="an-h">个股分析</h2></div>
+    <iframe id="anFrame" title="个股分析" class="an-frame" loading="lazy"></iframe>
+  </section>
+
   <section aria-labelledby="log-h">
     <div class="head-row">
       <div class="title"><h2 id="log-h">交易记录</h2><button class="mini" type="button" id="impOpen">导入</button></div>
@@ -772,7 +765,9 @@ body::before {
     <dl class="pnl-stats" id="sysStats"></dl>
   </section>
 
-  <footer>
+  <aside class="readside" id="readSide" aria-label="读书清单" hidden><h2>读书清单</h2><ul id="readList"></ul></aside>
+
+<footer>
     <p>你的记录只有登录你的账号后才能看到，服务器每天自动备份；在“账号”页可以导出全部记录或注销账号，详见<a href="/privacy">隐私说明</a>。股价和收盘价来自腾讯财经，汇率来自新浪财经的公开数据，可能有几分钟延迟。</p>
     <p>成本按移动平均法估算，港股金额折成美元时用当前汇率，费用按你填写的为准，实际数字以券商或银行的月结单和成交单据为准。A 股经沪深港通买卖对内地居民有限制，这里不支持。本页不构成投资建议。</p>
     <p><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">津ICP备2025042145号-2</a></p>
@@ -2366,6 +2361,7 @@ TAL|好未来|TAL Education
     state.cash.sort((a, b) => cashUSD(b) - cashUSD(a) || a.name.localeCompare(b.name));
   }
   function renderCash() {
+    if (!$("#cash")) return;   // the deposit table is no longer on the page; the balance is typed in the 记一笔 form
     const tb = $("#cash tbody"), ro = !db || state.canWrite === false;
     const total = state.cash.reduce((t, a) => t + cashUSD(a), 0);
     $("#cashSum").textContent = state.cash.length ? "合计 " + money(total) : "";
@@ -2384,7 +2380,7 @@ TAL|好未来|TAL Education
         (a.date ? md(a.date) : "") + (a.auto ? '<div style="font-size:12px;color:var(--muted)">之后的买卖已自动计入美元 ' + (a.auto > 0 ? "+" : "−") + money(Math.abs(a.auto)) + "</div>" : "") + '</td><td><div class="acts">' + acts + "</div></td></tr>";
     }).join("");
   }
-  $("#cash").addEventListener("change", async (e) => {
+  ($("#cash") || document.createElement("div")).addEventListener("change", async (e) => {
     const el = e.target;
     if (!el.classList || !el.classList.contains("cash-amt") || !db) return;
     const a = state.cash.find((x) => x.id === el.dataset.id), raw = el.value.trim(), v = raw === "" ? 0 : parseFloat(raw);
@@ -2395,7 +2391,7 @@ TAL|好未来|TAL Education
       setStatus("已更新「" + a.name + "」的" + CCY_NAME[el.dataset.ccy] + "余额。", "ok");
     } catch (err) { setStatus(errText(err), "err"); render(); }
   });
-  $("#cash").addEventListener("click", async (e) => {
+  ($("#cash") || document.createElement("div")).addEventListener("click", async (e) => {
     const b = e.target.closest("button[data-cact]");
     if (!b) return;
     const act = b.dataset.cact;
@@ -3052,6 +3048,34 @@ TAL|好未来|TAL Education
     render();
     updateSymHint();
   }
+
+  // ---------- 个股分析 (the quant app's page, framed; only for the account that may open it) and the 读书清单 ----------
+  fetch("/api/auth", { credentials: "same-origin" }).then((r) => r.json()).then((a) => {
+    if (a && a.platform) { $("#anFrame").src = "/analyze?embed=1"; $("#anSec").hidden = false; }
+  }).catch(() => {});
+  window.addEventListener("message", (e) => {
+    if (e.origin === location.origin && e.data && e.data.quantlabHeight > 0) $("#anFrame").style.height = Math.ceil(e.data.quantlabHeight) + 4 + "px";
+  });
+  const READ = [["psychology-of-money", "金钱心理学"], ["money-dog", "小狗钱钱"], ["random-walk", "漫步华尔街"], ["little-book-common-sense", "长赢投资"], ["index-fund-guide", "指数基金投资指南"], ["most-important-thing", "投资最重要的事"], ["one-up-on-wall-street", "彼得·林奇的成功投资"], ["buffett-letters", "巴菲特致股东的信"], ["irrational-exuberance", "非理性繁荣"], ["financial-statements-story", "财报就像一本故事书"], ["intelligent-investor", "聪明的投资者"], ["poor-charlies-almanack", "穷查理宝典"]];
+  const readSaved = {};
+  const readHeaders = { "Content-Type": "application/json", "X-Requested-With": "ledger" };
+  function renderRead() {
+    $("#readList").innerHTML = READ.map(([id, t]) => '<li class="' + (readSaved[id] && readSaved[id].done ? "done" : "") + '"><label><input type="checkbox" data-book="' + id + '"' +
+      (readSaved[id] && readSaved[id].done ? " checked" : "") + "><span>《" + esc(t) + "》</span></label></li>").join("");
+  }
+  $("#readList").addEventListener("change", async (e) => {
+    const cb = e.target.closest("input[data-book]");
+    if (!cb) return;
+    const id = cb.dataset.book, next = Object.assign({}, readSaved[id] || {}, { done: cb.checked, doneAt: cb.checked ? new Date().toISOString() : null });
+    readSaved[id] = next;
+    renderRead();
+    try { await fetch("/api/d/reading/" + encodeURIComponent(id), { method: "PUT", headers: readHeaders, credentials: "same-origin", body: JSON.stringify(next) }); } catch (err) { /* the tick stays; the next load shows what was saved */ }
+  });
+  fetch("/api/c/reading", { credentials: "same-origin" }).then((r) => r.json()).then((j) => {
+    for (const d of (j.docs || [])) readSaved[d.id] = d.data || {};
+    renderRead();
+    $("#readSide").hidden = false;
+  }).catch(() => {});
 
   // Asks the server to fetch prices, closes and rates, then reads everything again.
   $("#refreshBtn").addEventListener("click", async () => {

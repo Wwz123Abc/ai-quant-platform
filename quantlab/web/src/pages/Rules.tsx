@@ -59,7 +59,8 @@ export function anomalies(r: HoldingsReview): Anomaly[] {
     else if (m.kind === "核对") out.push({ level: "warn", group: "数据冲突", title: `${m.symbol} 两个行情来源对不上`, detail: m.text, basis: m.basis });
     else if (m.kind === "数据") out.push({ level: "warn", group: "数据缺失", title: `${m.symbol} 取不到行情`, detail: m.text, basis: m.basis });
     else if (m.kind === "到期") out.push({ level: "warn", group: "账本", title: `${m.symbol} ${m.text.includes("已到期") ? "已到期" : "快到期"}`, detail: m.text, basis: m.basis });
-    else if (m.kind === "亏损" || m.kind === "回撤") out.push({ level: "warn", group: "提醒线", title: `${m.symbol} ${m.text}`, detail: m.kind === "亏损" ? "触发了“低于成本提醒”。只提醒，不生成订单。" : "触发了“离一年高点提醒”。只提醒，不生成订单。", basis: m.basis });
+    else if (m.kind === "回撤") continue;   // the one-year-high reminder was removed (an older stored check may still carry it)
+    else if (m.kind === "亏损") out.push({ level: "warn", group: "提醒线", title: `${m.symbol} ${m.text}`, detail: "触发了“低于成本提醒”。只提醒，不生成订单。", basis: m.basis });
     else if (m.kind === "AI") continue;   // the latest AI rating is on the 个股分析 page; repeating it here only made the list longer
     else if (m.kind === "基本面" && m.level === "warn") out.push({ level: "info", group: "信号", title: `${m.symbol} ${m.text}`, detail: "财报信号偏弱，只是提醒。", basis: m.basis });
     else if (m.kind === "规则" && m.symbol === "SGOV") continue;   // the SGOV reserve is already reported above with its figures
@@ -249,7 +250,6 @@ export function PolicyForm({ initial, investable }: { initial: HoldingsPolicy; i
           <>买入向下取整，卖出取最接近规则的整数股。</>)}
         <h3 className="rule-group">提醒线（只提醒，不生成订单）</h3>
         {row("低于成本", "drawdown from cost", input("alert_drawdown_from_cost", "%"), <>现价比平均成本低这么多就提醒。成本 $100 的股票，跌到 <b>${(100 * (1 - pct("alert_drawdown_from_cost"))).toFixed(0)}</b> 以下。</>)}
-        {row("离一年高点", "drawdown from 52-week high", input("alert_drawdown_from_high", "%"), <>现价比近一年最高点低这么多就提醒。高点 $100 的股票，跌到 <b>${(100 * (1 - pct("alert_drawdown_from_high"))).toFixed(0)}</b> 以下。</>)}
         <button type="submit" disabled={save.isPending}>保存规则</button>
       </form>
       <ErrorBox error={save.error} />

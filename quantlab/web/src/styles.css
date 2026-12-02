@@ -852,3 +852,24 @@ tr.pick:focus-visible {
     font-size: 18px;
   }
 }
+
+/* shown inside the ledger home page: no title, no padding, no own background */
+:root[data-embed][data-theme="dark"] body {
+  background: transparent;
+}
+:root[data-embed] body::before {
+  display: none;
+}
+:root[data-embed] .shell {
+  min-height: 0;
+}
+:root[data-embed] main {
+  padding: 0;
+  max-width: none;
+}
+:root[data-embed] .page-head {
+  display: none;
+}
+:root[data-embed] .card:last-child {
+  margin-bottom: 0;
+}

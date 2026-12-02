@@ -5,8 +5,6 @@
   var ITEMS = [
     { label: "持仓账本", href: "/", exact: true },
     { label: "持仓规则", href: "/rules", lab: true },
-    { label: "个股分析", href: "/analyze", lab: true },
-    { label: "读书清单", href: "/reading" },
     { label: "账号", href: "/account" },
   ];
   var path = location.pathname.replace(/\/index\.html$/, "/");

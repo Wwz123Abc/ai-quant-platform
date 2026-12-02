@@ -197,10 +197,6 @@ def reminders(val, pol, load=None, with_fundamentals=True, info=None):
         except QuantLabError as e:
             add(sym, "warn", "数据", "取不到行情：%s" % e)
             continue
-        if t.get("from_high") is not None and t["from_high"] <= -pol["alert_drawdown_from_high"]:
-            add(sym, "warn", "回撤", "比一年内最高点低 %.0f%%" % (-t["from_high"] * 100),
-                "规则：比一年内最高点低 %.0f%% 提醒。数据：%s 收盘 $%.2f，近一年最高 $%.2f（%s，近 252 个交易日）。"
-                % (pol["alert_drawdown_from_high"] * 100, t["date"], t["close"], t["close"] / (1 + t["from_high"]), src))
         if t.get("uptrend") is False:
             add(sym, "info", "趋势", "50 日线在 200 日线下方%s" % ("（%s 死叉）" % t["last_cross"] if t.get("last_cross") else ""),
                 "数据：%s 的 50 日线 $%.2f、200 日线 $%.2f（收盘价的简单移动平均，%s）。只是提醒，不生成订单。"

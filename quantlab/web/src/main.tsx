@@ -9,8 +9,18 @@ import "./styles.css";
 adoptTokenFromUrl();
 
 // Under the ledger site the whole site shares one navigation bar (the ledger's sitenav.js); on its own, this app keeps its sidebar.
+// ?embed=1: the page is shown inside the ledger's home page (as a frame), without the top bar and the title, and tells its height to the parent
+const EMBED = new URLSearchParams(location.search).get("embed") === "1";
+if (EMBED) {
+  document.documentElement.dataset.embed = "1";
+  const tell = () => window.parent.postMessage({ quantlabHeight: document.body.offsetHeight }, location.origin);
+  new ResizeObserver(tell).observe(document.body);
+  window.addEventListener("load", tell);
+}
 if (BASE) {
   document.documentElement.dataset.theme = "dark";   // the site look: black page, frosted panels (see the end of styles.css)
+}
+if (BASE && !EMBED) {
   const nav = document.createElement("script");
   nav.src = "/assets/sitenav.js?v=" + Math.floor(Date.now() / 3600000);   // a new URL each hour, so a stale copy is never kept
   nav.defer = true;
