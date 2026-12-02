@@ -53,7 +53,7 @@ def test_security_headers(client):
     r = client.get("/api/health")
     assert r.headers["X-Content-Type-Options"] == "nosniff"
     assert r.headers["Referrer-Policy"] == "no-referrer"
-    assert "frame-ancestors 'none'" in r.headers["Content-Security-Policy"]
+    assert "frame-ancestors 'self'" in r.headers["Content-Security-Policy"]
     assert r.headers["Cache-Control"] == "no-store"
 
 

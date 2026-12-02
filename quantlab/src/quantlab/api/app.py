@@ -20,7 +20,7 @@ from .routes import api, public
 log = logging.getLogger("quantlab.api")
 WEB = Path(__file__).resolve().parent.parent / "web"  # the built React app (npm run build writes it here)
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-       "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+       "connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'")
 
 
 def index_html():
@@ -69,7 +69,7 @@ def create_app(worker=None, scheduler=None):
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"  # the start-up link carries the token
-        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-Frame-Options"] = "SAMEORIGIN"   # the ledger home page shows the analysis page in a frame of its own site
         if not request.url.path.startswith("/api/docs"):  # the docs page loads Swagger UI from a CDN
             response.headers["Content-Security-Policy"] = CSP
         if request.url.path.startswith("/api/"):
