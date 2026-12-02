@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
-import { Navigate, NavLink, Route, Routes } from "react-router-dom";
+import { type FormEvent, useEffect, useState } from "react";
+import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { api, ApiError, BASE, type Health, setToken } from "./api/client";
 import Account from "./pages/Account";
 import Analyze from "./pages/Analyze";
@@ -12,6 +12,15 @@ import Trading, { TradingAccountPage } from "./pages/Trading";
 import Backtest from "./pages/Backtest";
 import Paper from "./pages/Paper";
 import Scan from "./pages/Scan";
+
+/** The browser tab's title follows the page: 持仓规则 or 个股分析. */
+function TabTitle() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    document.title = pathname.startsWith("/analyze") ? "个股分析" : "持仓规则";
+  }, [pathname]);
+  return null;
+}
 
 export default function App() {
   // A cheap authenticated call decides between the workbench and the token prompt.
@@ -39,6 +48,7 @@ export default function App() {
       </nav>
       )}
       <main>
+        <TabTitle />
         <Routes>
           <Route path="/" element={<Navigate to="/rules" replace />} />
           <Route path="/holdings" element={<Navigate to="/rules" replace />} />
