@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { HoldingsReview } from "../api/client";
-import { anomalies, Anomalies, Orders, PolicyForm } from "./Rules";
+import { anomalies, Anomalies, PolicyForm } from "./Rules";
 
 const pos = (symbol: string, shares: number, price: number, avg: number, weight: number) =>
   ({ symbol, currency: "USD", shares, avg_cost: avg, price, value: shares * price, gain: price / avg - 1, weight });
@@ -83,16 +83,7 @@ describe("规则设置", () => {
   });
 });
 
-describe("建议订单（合并进持仓规则页）", () => {
-  it("lists the pending orders with confirm and reject buttons, and says so when there are none", () => {
-    const html = renderToStaticMarkup(<Orders r={review()} onDecide={() => {}} />);
-    expect(html).toContain("建议订单（检查 #7");
-    expect(html).toContain("卖出");
-    expect(html).toContain("确认</button>");
-    expect(html).toContain("拒绝</button>");
-    expect(renderToStaticMarkup(<Orders r={review({ proposals: [] })} onDecide={() => {}} />)).toContain("没有建议订单");
-  });
-
+describe("其他提醒", () => {
   it("keeps the other reminders (trend, AI, fundamentals) as signals so no separate reminders list is needed, without repeating the SGOV reserve", () => {
     const r = review({ reminders: [
       { symbol: "ORCL", level: "info", kind: "趋势", text: "50 日线在 200 日线下方", basis: "" },

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useState } from "react";
-import { api, type HoldingsPolicy, type HoldingsReview, type HoldingsStatus, post, type Proposal } from "../api/client";
+import { api, type HoldingsPolicy, type HoldingsReview, type HoldingsStatus, post } from "../api/client";
 import { ErrorBox, PageHead } from "../components/ui";
 import { money, pctPlain, when } from "../lib/format";
 
@@ -21,7 +21,7 @@ export function anomalies(r: HoldingsReview): Anomaly[] {
   const order = (sym: string) => r.proposals.find((o) => o.symbol === sym && o.status === "pending");
   const orderText = (sym: string) => {
     const o = order(sym);
-    return o ? `建议${o.side === "buy" ? "买入" : "卖出"} ${o.shares} 股（约 ${money(o.value)}），在上面的“建议订单”里确认。` : "按整股或最小下单金额，这次没有生成建议订单。";
+    return o ? `建议${o.side === "buy" ? "买入" : "卖出"} ${o.shares} 股（约 ${money(o.value)}）。` : "按整股或最小下单金额，这次没有可下的订单。";
   };
   for (const p of v.positions) {
     if (!uncapped.has(p.symbol) && p.weight != null && p.weight > MAX_POSITION + 1e-9) {
@@ -45,7 +45,7 @@ export function anomalies(r: HoldingsReview): Anomaly[] {
     out.push({ level: "error", group: "规则冲突", title: `目标合计 ${pctPlain(tsum, 0)} 加 SGOV 储备 ${pctPlain(pol.cash_reserve, 0)} 超过 100%`, detail: "目标不可能同时满足：减少目标或降低 SGOV 储备。" });
   }
   for (const o of r.proposals.filter((x) => x.status === "pending" && x.reason.startsWith("止盈"))) {
-    out.push({ level: "warn", group: "止盈", title: `${o.symbol} 到了止盈档：${o.reason.split("：")[0]}`, detail: `${o.reason.split("：").slice(1).join("：")}。建议卖出 ${o.shares} 股（约 ${money(o.value)}），在上面的“建议订单”里确认。`, basis: o.basis });
+    out.push({ level: "warn", group: "止盈", title: `${o.symbol} 到了止盈档：${o.reason.split("：")[0]}`, detail: `${o.reason.split("：").slice(1).join("：")}。建议卖出 ${o.shares} 股（约 ${money(o.value)}）。`, basis: o.basis });
   }
   if (pol.take_profit) {
     for (const p of v.positions) {
@@ -71,8 +71,6 @@ export function anomalies(r: HoldingsReview): Anomaly[] {
   return out;
 }
 
-const STATUS: Record<string, string> = { pending: "待确认", approved: "已确认（请去券商下单）", rejected: "已拒绝", superseded: "已过期" };
-
 export default function Rules() {
   const qc = useQueryClient();
   const status = useQuery({ queryKey: ["hstatus"], queryFn: () => api<HoldingsStatus>("/api/holdings/status") });
@@ -81,16 +79,12 @@ export default function Rules() {
     mutationFn: () => post<HoldingsReview>("/api/holdings/review", {}),
     onSuccess: (r) => { qc.setQueryData(["hreview"], r); qc.invalidateQueries({ queryKey: ["hstatus"] }); },
   });
-  const decide = useMutation({
-    mutationFn: (p: { id: number; ok: boolean }) => post<Proposal>(`/api/holdings/proposals/${p.id}/${p.ok ? "approve" : "reject"}`, { note: "" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["hreview"] }),
-  });
   const r = review.data;
   return (
     <>
       <PageHead title="持仓规则">
-        你的持仓规则放在这一页：从账本同步真实持仓，按规则检查，给出建议订单，列出异常和冲突，最后是规则设置。只有这些规则会生成建议订单；
-        趋势、基本面、AI 评级只做提醒。你逐条确认后自己去券商下单，成交后在账本记一笔，系统不会替你下单。持仓本身（股数、成本、盈亏）看<a href="/">持仓账本</a>。
+        你的持仓规则放在这一页：从账本同步真实持仓，按规则检查，列出异常和冲突（包括需要调整的仓位），最后是规则设置。只有这些规则会要求调整仓位；
+        趋势、基本面、AI 评级只做提醒。需要调整时请自己去券商下单，成交后在账本记一笔，系统不会替你下单。持仓本身（股数、成本、盈亏）看<a href="/">持仓账本</a>。
       </PageHead>
       {status.data && !status.data.configured ? (
         <div className="notice">
@@ -111,52 +105,13 @@ export default function Rules() {
             可投资资金 {money(r.valuation.investable)}（股票 {money(r.valuation.stocks)} + SGOV {money(r.valuation.cash)}）· SGOV 占 {pctPlain(r.valuation.cash_weight)}，储备下限 {pctPlain(r.policy.cash_reserve, 0)}
           </p>
         ) : null}
-        <ErrorBox error={run.error ?? decide.error} />
+        <ErrorBox error={run.error} />
       </div>
       {r ? (
-        <>
-          <Orders r={r} onDecide={(id, ok) => decide.mutate({ id, ok })} />
-          <Anomalies r={r} />
-        </>
-      ) : review.isPending ? <p className="empty">正在读取…</p> : <div className="card"><h2>建议订单和异常</h2><p className="empty">还没有检查过持仓：点上面的“同步账本并检查”。</p></div>}
+        <Anomalies r={r} />
+      ) : review.isPending ? <p className="empty">正在读取…</p> : <div className="card"><h2>异常与冲突</h2><p className="empty">还没有检查过持仓：点上面的“同步账本并检查”。</p></div>}
       <PolicyCard investable={r?.valuation.investable} />
     </>
-  );
-}
-
-export function Orders({ r, onDecide }: { r: HoldingsReview; onDecide: (id: number, ok: boolean) => void }) {
-  return (
-    <div className="card">
-      <h2>建议订单（检查 #{r.id}{r.price_date ? `，按 ${r.price_date} 收盘价` : ""}）</h2>
-      {r.proposals.length ? (
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>方向</th><th>代码</th><th className="num">股数</th><th className="num">约价</th><th className="num">约金额</th><th>原因</th><th>状态</th><th /></tr></thead>
-            <tbody>
-              {r.proposals.map((o) => (
-                <tr key={o.id}>
-                  <td className={o.side === "buy" ? "up" : "down"}>{o.side === "buy" ? "买入" : "卖出"}</td>
-                  <td>{o.symbol}</td><td className="num">{o.shares}</td><td className="num">{o.price.toFixed(2)}</td>
-                  <td className="num">{money(o.value)}</td>
-                  <td style={{ whiteSpace: "normal" }}>{o.reason}{o.basis ? <details><summary className="hint">依据</summary><span className="hint">{o.basis}</span></details> : null}</td>
-                  <td>{STATUS[o.status] ?? o.status}</td>
-                  <td>
-                    {o.status === "pending" ? (
-                      <span style={{ display: "flex", gap: 6 }}>
-                        <button onClick={() => onDecide(o.id, true)}>确认</button>
-                        <button onClick={() => onDecide(o.id, false)}>拒绝</button>
-                      </span>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : <p className="empty">没有建议订单：持仓符合你的规则。</p>}
-      {r.notes.map((n, i) => <p key={i} className="hint">· {n}</p>)}
-      <p className="hint">“确认”只是记录你同意这笔调整；系统不会替你下单。</p>
-    </div>
   );
 }
 
@@ -267,7 +222,7 @@ export function PolicyForm({ initial, investable }: { initial: HoldingsPolicy; i
   return (
     <div className="card">
       <h2>规则设置</h2>
-      <p className="hint">占比都按“可投资资金”（所有股票，含 SGOV）算。账本不记现金，SGOV 就是你的现金。保存后点上面的“同步账本并检查”，异常和建议订单就按新规则重算。</p>
+      <p className="hint">占比都按“可投资资金”（所有股票，含 SGOV）算。账本不记现金，SGOV 就是你的现金。保存后点上面的“同步账本并检查”，异常与冲突就按新规则重算。</p>
       <h3 className="rule-group">固定规则（不能改）</h3>
       <div className="rule">
         <div className="rule-in"><div className="rule-name">单只上限<small>position cap</small></div><b className="fixed">{pctPlain(MAX_POSITION, 0)}</b></div>
