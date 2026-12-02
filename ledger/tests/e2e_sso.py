@@ -13,7 +13,6 @@ from pathlib import Path
 SRC = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent  # the ledger folder
 work = Path(tempfile.mkdtemp(prefix="ledger-sso-"))
 shutil.copy(SRC / "app.py", work / "app.py")
-shutil.copy(SRC / "rules.py", work / "rules.py")
 shutil.copytree(SRC / "static", work / "static")
 PORT = 5098
 BASE = "http://127.0.0.1:%d" % PORT

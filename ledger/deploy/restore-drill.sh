@@ -25,7 +25,7 @@ pid=""
 cleanup() { [ -n "$pid" ] && kill "$pid" 2>/dev/null || true; rm -rf "$work"; }
 trap cleanup EXIT
 mkdir -p "$work/data"
-cp app.py rules.py "$work/" && cp -r static "$work/static"
+cp app.py "$work/app.py" && cp -r static "$work/static"
 cp "$latest" "$work/data/ledger.db"
 cd "$work"
 counts=$(python -c "$COUNT" data/ledger.db)

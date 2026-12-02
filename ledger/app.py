@@ -40,16 +40,13 @@ from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from zoneinfo import ZoneInfo
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import rules  # the holdings-rules check, in the file next to this one
-
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
 DB_PATH = os.path.join(DATA, "ledger.db")
 STATIC = os.path.join(ROOT, "static")
 USER_COLLS = {"trades", "cash", "config", "reading", "plan"}
 SHARED_COLLS = {"history", "candles", "watch", "actions", "checks"}  # market data: written only by the server, uid 0
-PAGES = {"/": "index.html", "/index.html": "index.html", "/reading": "reading.html", "/account": "account.html", "/rules": "rules.html"}
+PAGES = {"/": "index.html", "/index.html": "index.html", "/reading": "reading.html", "/account": "account.html"}
 PUBLIC_PAGES = {"/privacy": "privacy.html"}
 ASSETS = {"calc.js": "text/javascript; charset=utf-8", "sitenav.js": "text/javascript; charset=utf-8",
           "font-sans700-1.woff2": "font/woff2"}  # Noto Sans SC Bold (SIL OFL), cut to the characters the site uses; the -1 is its version
@@ -314,28 +311,6 @@ def system_status():
 def platform_owner(uid):
     """The one account that may open the quant platform at /lab/ (set with `app.py platform-owner NAME`)."""
     return bool(uid) and get_meta("platform_owner") == str(uid)
-
-
-def rules_policy(uid):
-    return rules.policy_of(json.loads(get_meta("rules_policy:%d" % uid) or "null"))
-
-
-def rules_review(uid):
-    """The holdings checked against this account's rules, from its own records (no stored copy: it is as fresh as they are)."""
-    docs = list_docs(uid, "trades")
-    cfg = get_doc(uid, "config", "main") or {}
-    pol = rules_policy(uid)
-    pos = rules.positions(trades_for_programs(docs))
-    prices = {s: float(v) for s, v in (cfg.get("prices") or {}).items() if v}
-    names = {s: str((m or {}).get("name", "")).upper() for s, m in (cfg.get("quotes") or {}).items()}
-    held = [p["symbol"] for p in pos]
-    funds = {s for s in held if s in pol["uncapped"] or "ETF" in names.get(s, "")}   # ETFs never get an order
-    bars = {s: ((get_doc(0, "candles", s) or {}).get("bars") or []) for s in held}
-    checks = {s: (get_doc(0, "checks", s) or {}) for s in held}
-    demand = rules.demand_usd([d["data"] for d in list_docs(uid, "cash")], [d["data"] for d in docs])
-    out = rules.review(pos, prices, demand, pol, funds, bars, checks, float(cfg.get("fx") or 7.8))
-    out["at"] = now_iso()
-    return out
 
 
 def trades_for_programs(docs):
@@ -1676,22 +1651,6 @@ class Handler(BaseHTTPRequestHandler):
             if not platform_owner(uid):
                 return self.send_json(403, {"error": "这个账号不能使用持仓分析这部分功能。"})
             return self.send_json(200, {"ok": True}, {"X-Ledger-User": urllib.parse.quote(get_user_by_id(uid)["name"])})
-
-        # ---- the holdings rules (the platform owner's account only)
-        if parts == ["rules", "review"] and method == "GET":
-            if not platform_owner(uid):
-                return self.send_json(403, {"error": "这个账号不能使用持仓规则。"})
-            return self.send_json(200, rules_review(uid))
-        if parts == ["rules", "policy"] and method in ("GET", "PUT"):
-            if not platform_owner(uid):
-                return self.send_json(403, {"error": "这个账号不能使用持仓规则。"})
-            if method == "PUT":
-                try:
-                    pol = rules.validate(self.body())
-                except (TypeError, ValueError, AttributeError) as e:
-                    return self.send_json(400, {"detail": str(e)})
-                set_meta("rules_policy:%d" % uid, json.dumps(pol, ensure_ascii=False))
-            return self.send_json(200, rules_policy(uid))
 
         # ---- signed in: the account itself
         if parts == ["logout"] and method == "POST":
