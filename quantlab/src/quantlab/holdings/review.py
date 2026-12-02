@@ -273,6 +273,7 @@ def run(refresh=True, load=None, with_fundamentals=True, check=True):
     snap = ledger.load(refresh=refresh and ledger.configured())
     pol = policy.load()
     syms = {p["symbol"] for p in ledger.positions(snap)} | set(pol["targets"])
+    pol = policy.with_funds(pol, syms)   # the ETFs among them are uncapped
     prices = prices_for(syms, load)
     dates = []
     for s in syms:

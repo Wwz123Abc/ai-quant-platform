@@ -64,7 +64,7 @@ def analyze(sym, amount=None, load=None, with_fundamentals=True, check=True):
     fund = signals.fundamentals(sym, tech.get("close")) if with_fundamentals else None
     fund_note = signals.fundamentals_note(sym) if with_fundamentals and fund is None else None
     ai = signals.ai_rating(sym)
-    pol = policy.load()
+    pol = policy.with_funds(policy.load(), [sym])   # an ETF has no single-stock cap
     try:
         snap = ledger.load(refresh=False)  # the last sync; fetched once if there is none and a key is set
     except QuantLabError:

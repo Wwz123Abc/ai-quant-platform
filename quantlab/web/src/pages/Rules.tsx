@@ -164,7 +164,7 @@ function toForm(p: HoldingsPolicy): Record<string, string> {
   return {
     targets: Object.entries(p.targets ?? {}).map(([s, w]) => `${s}:${pct(w)}`).join(", "),
     band: pct(p.band), cash_reserve: pct(p.cash_reserve),
-    uncapped: (p.uncapped ?? []).join(", "), min_trade_usd: String(p.min_trade_usd ?? 50), whole_shares: p.whole_shares === false ? "0" : "1",
+    min_trade_usd: String(p.min_trade_usd ?? 50), whole_shares: p.whole_shares === false ? "0" : "1",
     alert_drawdown_from_cost: pct(p.alert_drawdown_from_cost), alert_drawdown_from_high: pct(p.alert_drawdown_from_high),
     take_profit: p.take_profit === false ? "0" : "1",
     tp_gain_1: pct(p.tp_gain_1), tp_sell_1: pct(p.tp_sell_1), tp_gain_2: pct(p.tp_gain_2), tp_sell_2: pct(p.tp_sell_2),
@@ -200,7 +200,6 @@ export function PolicyForm({ initial, investable }: { initial: HoldingsPolicy; i
     e.preventDefault();
     save.mutate({
       targets: parseTargets(form.targets ?? ""), band: pct("band"), max_position: MAX_POSITION, cash_reserve: pct("cash_reserve"),
-      uncapped: (form.uncapped ?? "").split(/[,，\s]+/).filter(Boolean).map((s) => s.toUpperCase()),
       min_trade_usd: n("min_trade_usd"), whole_shares: form.whole_shares === "1",
       alert_drawdown_from_cost: pct("alert_drawdown_from_cost"), alert_drawdown_from_high: pct("alert_drawdown_from_high"),
       take_profit: form.take_profit === "1", tp_gain_1: pct("tp_gain_1"), tp_sell_1: pct("tp_sell_1"), tp_gain_2: pct("tp_gain_2"), tp_sell_2: pct("tp_sell_2"),
@@ -227,7 +226,7 @@ export function PolicyForm({ initial, investable }: { initial: HoldingsPolicy; i
       <h3 className="rule-group">固定规则（不能改）</h3>
       <div className="rule">
         <div className="rule-in"><div className="rule-name">单只上限<small>position cap</small></div><b className="fixed">{pctPlain(MAX_POSITION, 0)}</b></div>
-        <div className="rule-text">任何一只个股占可投资资金不超过 25%，超出的部分会提议卖出。宽基指数 ETF 例外（见下面的“不设上限的代码”）。{inv > 0 ? <> 按现在的资金 {money(inv)}，单只最多约 <b>{money(MAX_POSITION * inv)}</b>。</> : null}</div>
+        <div className="rule-text">任何一只个股占可投资资金不超过 25%，超出的部分会提议卖出。ETF 例外：系统自动识别，不设上限，也不止盈。{inv > 0 ? <> 按现在的资金 {money(inv)}，单只最多约 <b>{money(MAX_POSITION * inv)}</b>。</> : null}</div>
       </div>
       <form onSubmit={submit}>
         <h3 className="rule-group">止盈</h3>
@@ -242,8 +241,6 @@ export function PolicyForm({ initial, investable }: { initial: HoldingsPolicy; i
         {row("目标仓位", "target weight", <input className="wide" value={form.targets ?? ""} onChange={set("targets")} placeholder="例如 NVDA:10, ORCL:10" />,
           <>可不填，只给个股设；ETF 不参与买卖建议，不能设目标。格式“代码:百分比”，逗号隔开；不填的股票只受上限约束。{Object.keys(parsed).length ? <> 现在合计 {(Object.values(parsed).reduce((a, b) => a + b, 0) * 100).toFixed(0)}%{Object.entries(parsed).map(([s, w]) => `，${s} ${inv > 0 ? money(w * inv) : "—"}`)}。</> : null}</>)}
         {row("再平衡区间", "rebalancing band", input("band", "个百分点"), <>只对设了目标的股票：偏离目标超过这个距离才买卖回目标，免得为小偏差反复下单。</>)}
-        {row("不设上限的代码", "uncapped", <input className="wide" value={form.uncapped ?? ""} onChange={set("uncapped")} placeholder="例如 VOO, QQQM" />,
-          <>宽基指数 ETF，不受 25% 上限限制，也不止盈（逗号隔开）。个股、行业或杠杆 ETF 不要放进来。</>)}
         {row("现金储备", "cash reserve", input("cash_reserve", "%"), <>现金（账本的活期美元 + SGOV）至少占这么多，买入不会把现金用到这条线以下；不够时要先卖出别的。{inv > 0 ? <> 现在至少留 <b>{money(pct("cash_reserve") * inv)}</b>。</> : null}</>)}
         {row("低于成本", "drawdown from cost", input("alert_drawdown_from_cost", "%"), <>现价比平均成本低这么多就提醒。成本 $100 的股票，跌到 <b>${(100 * (1 - pct("alert_drawdown_from_cost"))).toFixed(0)}</b> 以下。</>)}
         <button type="submit" disabled={save.isPending}>保存规则</button>

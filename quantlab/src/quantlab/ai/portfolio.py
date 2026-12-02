@@ -93,6 +93,7 @@ def build(symbol, refresh=None, extra=""):
         snap = ledger.load(refresh=ledger.configured() if refresh is None else refresh)
         pol = policy.load()
         syms = {p["symbol"] for p in ledger.positions(snap)} | set(pol["targets"]) | {symbol}
+        pol = policy.with_funds(pol, {symbol})
         val = review.valuation(snap, review.prices_for(syms))
     except QuantLabError:
         return None, None

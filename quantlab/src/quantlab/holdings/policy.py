@@ -65,7 +65,8 @@ def validate(policy):
         raise InvalidInput("第二档止盈的涨幅要比第一档高")
     p["min_trade_usd"] = max(0.0, float(p["min_trade_usd"]))
     p["whole_shares"] = bool(p["whole_shares"])
-    p["uncapped"] = sorted({normalize(s) for s in (p.get("uncapped") or []) if str(s).strip()} | {RESERVE})
+    # the list is only a fallback: ETFs are recognised by themselves (with_funds)
+    p["uncapped"] = sorted({normalize(s) for s in (p.get("uncapped") or DEFAULT["uncapped"]) if str(s).strip()} | {RESERVE})
     targets = {}
     for sym, w in (p.get("targets") or {}).items():
         w, sym = float(w), normalize(sym)
@@ -78,6 +79,21 @@ def validate(policy):
         raise InvalidInput("目标仓位合计 %.0f%% 超过了 1 减去 SGOV 储备（%.0f%%）" % (sum(targets.values()) * 100, (1 - p["cash_reserve"]) * 100))
     p["targets"] = targets
     return {k: p[k] for k in DEFAULT}
+
+
+def with_funds(policy, syms):
+    """The rules with every ETF among syms treated as uncapped (and never trimmed for profit): Tencent's quote says what is a fund, so
+    nobody has to list them. A symbol whose quote cannot be read keeps what the stored list says."""
+    from ..core import cn_data
+    from ..errors import QuantLabError
+    out = set(policy["uncapped"])
+    for s in syms:
+        try:
+            if cn_data.is_etf(s):
+                out.add(s)
+        except QuantLabError:
+            pass
+    return {**policy, "uncapped": sorted(out)}
 
 
 def cap_for(policy, sym):

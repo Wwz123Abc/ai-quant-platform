@@ -417,3 +417,13 @@ def test_the_ledgers_demand_deposit_counts_as_cash_like_on_its_page():
     assert v["demand"] == 1018.99 and v["cash"] == 1018.99 and v["stocks"] == 100.0 and v["investable"] == 1118.99
     assert abs(v["cash_weight"] - 1018.99 / 1118.99) < 1e-9
     assert ledger.demand_usd({"trades": snap["trades"]}) == 0.0   # no deposit records: nothing, as before
+
+
+def test_etfs_are_recognised_by_themselves_and_have_no_cap(monkeypatch):
+    from quantlab.core import cn_data
+    monkeypatch.setattr(cn_data, "is_etf", lambda s: s in {"XLV", "IWM"})
+    pol = policy.with_funds(policy.validate({}), ["XLV", "IWM", "NVDA"])
+    assert {"XLV", "IWM"} <= set(pol["uncapped"]) and "NVDA" not in pol["uncapped"]
+    assert policy.cap_for(pol, "XLV") == 1.0 and policy.cap_for(pol, "NVDA") == policy.MAX_POSITION
+    # a saved policy without the list falls back to the broad ETFs (used only if a quote cannot be read)
+    assert "VOO" in policy.validate({"uncapped": []})["uncapped"]
