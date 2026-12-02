@@ -522,6 +522,7 @@ body::before {
   <section class="quote" id="quoteBox" aria-label="我的股票组合行情" hidden>
     <div class="q-top"><span><b>我的股票组合</b> <span id="qCount"></span></span><span class="q-tag" id="qTag"></span></div>
     <div class="q-main"><span class="q-val" id="qVal">—</span><span class="q-chg" id="qChg"></span></div>
+    <div class="cap" id="qCny"></div>
     <p class="hint" id="qNote"></p>
     <div class="tl" id="tl" hidden>
       <div class="tl-tabs" id="tlTabs" role="group" aria-label="组合分时线或单只股票 K 线"></div>
@@ -1096,6 +1097,13 @@ TAL|好未来|TAL Education
   const tone = (n) => (n > 0.004 ? "up" : n < -0.004 ? "down" : "");
   // A small second line under an amount: its RMB value (HK stocks also get the USD value first).
   const usdCap = (n, ccy, sgn) => ((ccy === "HKD" || ccy === "CNY") && n != null ? '<span class="cap">≈ ' + (sgn ? signed : money)(toUSD(n, ccy)) + "</span>" : "");
+  // a small "≈ ¥1,234" under an amount (usd), at the ledger's USD/CNY rate; sgn shows a + or − sign
+  const cnyText = (usd, sgn) => {
+    if (usd == null || !Number.isFinite(usd)) return "";
+    const y = Math.abs(usd * (state.cny || CNY_FALLBACK)), sign = Math.abs(usd) < 0.005 ? "" : usd < 0 ? "−" : sgn ? "+" : "";
+    return "≈ " + sign + "¥" + (y >= 100 ? Math.round(y).toLocaleString("en-US") : nf2.format(y));
+  };
+  const cnyCap = (usd, sgn) => (usd == null || !Number.isFinite(usd) ? "" : '<span class="cap">' + cnyText(usd, sgn) + "</span>");
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   function setStatus(text, kind) { const el = $("#status"); el.textContent = text; el.dataset.kind = kind || ""; }
@@ -1285,7 +1293,7 @@ TAL|好未来|TAL Education
     $(D.table).addEventListener("pointerover", (e) => { const tr = e.target.closest("tbody tr[data-i]"); donutFocus(D, tr ? Number(tr.dataset.i) : null); });
     $(D.table).addEventListener("pointerleave", () => donutFocus(D, null));
   }
-  const stat = (k, v, cls, note) => "<div><dt>" + k + '</dt><dd class="' + (cls || "") + '">' + v + (note ? "<small>" + note + "</small>" : "") + "</dd></div>";
+  const stat = (k, v, cls, note, usd, sgn) => "<div><dt>" + k + '</dt><dd class="' + (cls || "") + '">' + v + (usd != null ? cnyCap(usd, sgn) : "") + (note ? "<small>" + note + "</small>" : "") + "</dd></div>";
   const tipRow = (k, v) => '<div class="r"><span>' + k + "</span><span>" + v + "</span></div>";
   const MIX = { chart: "#mixChart", tip: "#mixTip", table: "#mix", lay: null,
     tipHtml: (it, total) => '<div class="d">' + esc(it.name) + " · " + CLASS_NAME[it.k] + "</div>" + tipRow("金额", money(it.v)) + tipRow("占总资产", nf2.format((it.v / total) * 100) + "%") };
@@ -1308,9 +1316,9 @@ TAL|好未来|TAL Education
     const stocksV = items.filter((it) => it.k === "stk").reduce((t, it) => t + it.v, 0), cashV = total - stocksV;
     const original = principal > 0 ? principal : total - profit, base = principal > 0 ? principal : c.cost;
     as.hidden = !(total > 0);
-    as.innerHTML = total > 0 ? stat("现资产", money(total), "", principal > 0 ? "股票 " + money(stocksV) + " + 活期现金 " + money(cashV) : "持仓现在的价值") +
-      stat(principal > 0 ? "本金" : "原始资产", money(original), "", principal > 0 ? "累计投入，以后不再加钱" : "投入的本金") +
-      stat("总盈亏", signed(profit), tone(profit), [base > 0 ? pct((profit / base) * 100) : "", "现资产 − " + (principal > 0 ? "本金" : "原始资产")].filter(Boolean).join(" · ")) : "";
+    as.innerHTML = total > 0 ? stat("现资产", money(total), "", principal > 0 ? "股票 " + money(stocksV) + " + 活期现金 " + money(cashV) : "持仓现在的价值", total) +
+      stat(principal > 0 ? "本金" : "原始资产", money(original), "", principal > 0 ? "累计投入，以后不再加钱" : "投入的本金", original) +
+      stat("总盈亏", signed(profit), tone(profit), [base > 0 ? pct((profit / base) * 100) : "", "现资产 − " + (principal > 0 ? "本金" : "原始资产")].filter(Boolean).join(" · "), profit, true) : "";
     MIX.lay = drawDonut($("#mixChart"), items, total, "资产占比", (it) => (it.k === "stk" ? it.name : CLASS_NAME[it.k]));
     const again = MIX.lay && pointed ? MIX.lay.items.findIndex((it) => it.name === pointed) : -1;
     if (again >= 0) {                        // the slice stays pulled out and its tip where it was, with the new figures
@@ -1326,14 +1334,14 @@ TAL|好未来|TAL Education
     }
     // The stocks are one row here (each one is in the holdings table below, and in the ring); everything else keeps its own row.
     const row = (cls, link, name, sub, v) => "<tr" + link + '><td><span class="sw ' + cls.k + '" style="opacity:' + cls.op + '"></span>' + esc(name) +
-      (sub ? '<span class="nm">' + esc(sub) + "</span>" : "") + "</td><td>" + CLASS_NAME[cls.k] + '</td><td class="num">' + money(v) + usdCap(v, "USD") +
+      (sub ? '<span class="nm">' + esc(sub) + "</span>" : "") + "</td><td>" + CLASS_NAME[cls.k] + '</td><td class="num">' + money(v) + cnyCap(v) +
       '</td><td class="num">' + nf2.format((v / total) * 100) + "%</td></tr>";
     const stocks = items.filter((it) => it.k === "stk"), stockV = stocks.reduce((t, it) => t + it.v, 0);
     $("#mix tbody").innerHTML = (stocks.length ? row({ k: "stk", op: 1 }, "", "股票", stocks.length + " 只，明细在下面的持仓表", stockV) : "") +
       items.map((it, i) => (it.k === "stk" ? "" : row(it, ' data-i="' + i + '"', it.name, it.sub, it.v))).join("");
     const byClass = Object.keys(CLASS_NAME).map((k) => [k, items.filter((it) => it.k === k).reduce((t, it) => t + it.v, 0)]).filter(([, v]) => v > 0);
     $("#mix tfoot").innerHTML = '<tr><td colspan="2">合计 <span class="muted" style="font-weight:400">（' + byClass.map(([k, v]) => CLASS_NAME[k] + " " + nf2.format((v / total) * 100) + "%").join(" · ") +
-      '）</span></td><td class="num">' + money(total) + '</td><td class="num">100%</td></tr>';
+      '）</span></td><td class="num">' + money(total) + cnyCap(total) + '</td><td class="num">100%</td></tr>';
   }
 
   // ---------- stocks alone: each stock's share of the stocks, and the stocks' own profit ----------
@@ -1358,7 +1366,7 @@ TAL|好未来|TAL Education
     box.innerHTML = "<h3>各股票的盈亏（浮动 + 已实现，不含分红和已清仓）</h3>" + list.map((it) => {
       const w = Math.max(0.6, (Math.abs(it.v) / span) * 100), left = it.v >= 0 ? zero : zero - w;
       return '<div class="cb-row" title="' + esc(it.sym) + (it.held ? "" : "（已清仓）") + " " + signed(it.v) + '"><span class="cb-n">' + esc(it.sym) + '</span><div class="cb-track" style="--zero:' + zero.toFixed(2) +
-        '%"><i class="cb-bar ' + tone(it.v) + '" style="left:' + left.toFixed(2) + "%;width:" + w.toFixed(2) + '%"></i></div><span class="cb-v ' + tone(it.v) + '">' + signed(it.v) + "</span></div>";
+        '%"><i class="cb-bar ' + tone(it.v) + '" style="left:' + left.toFixed(2) + "%;width:" + w.toFixed(2) + '%"></i></div><span class="cb-v ' + tone(it.v) + '">' + signed(it.v) + cnyCap(it.v, true) + "</span></div>";
     }).join("");
   }
 
@@ -1379,7 +1387,7 @@ TAL|好未来|TAL Education
     box.innerHTML = list.map((it, i) => {
       const w = Math.max(0.6, (it.v / top) * 100);
       return '<div class="cb-row" title="' + esc(it.sym) + " 卖出 " + it.n + " 笔，最近一笔 " + md(it.last) + '"><span class="cb-n">' + (i + 1) + ". " + esc(it.sym) + '</span><div class="cb-track" style="--zero:0%">' +
-        '<i class="cb-bar up" style="left:0;width:' + w.toFixed(2) + '%"></i></div><span class="cb-v up">' + signed(it.v) + "<small>" + (it.held ? "还持有" : "已清仓") + "</small></span></div>";
+        '<i class="cb-bar up" style="left:0;width:' + w.toFixed(2) + '%"></i></div><span class="cb-v up">' + signed(it.v) + cnyCap(it.v, true) + "<small>" + (it.held ? "还持有" : "已清仓") + "</small></span></div>";
     }).join("");
   }
 
@@ -1419,7 +1427,7 @@ TAL|好未来|TAL Education
         const avg = s.cost / s.shares;
         const px = Number(state.prices[s.symbol]) || 0;
         const uCell = px > 0
-          ? '<span class="' + tone(s.unreal) + '">' + signed(s.unreal, s.ccy) + "<br><small>" + (s.cost > 0 ? pct(s.unreal / s.cost * 100) : "") + "</small></span>" + usdCap(s.unreal, s.ccy, true) +
+          ? '<span class="' + tone(s.unreal) + '">' + signed(s.unreal, s.ccy) + "<br><small>" + (s.cost > 0 ? pct(s.unreal / s.cost * 100) : "") + "</small></span>" + usdCap(s.unreal, s.ccy, true) + cnyCap(toUSD(s.unreal, s.ccy), true) +
             // what this stock has already earned and paid out is kept apart from the floating figure (which is against the average cost of the shares still held)
             (Math.abs(s.realized) >= 0.005 || Math.abs(s.dividends) >= 0.005
               ? '<small class="muted">' + [Math.abs(s.realized) >= 0.005 && "已实现 " + signed(s.realized, s.ccy), Math.abs(s.dividends) >= 0.005 && "分红利息 " + signed(s.dividends, s.ccy)].filter(Boolean).join(" · ") + "</small>" : "")
@@ -1427,11 +1435,11 @@ TAL|好未来|TAL Education
         const qt = state.quotes[s.symbol];
         const cap = !(px > 0) ? "等待收盘价" : qt && qt.date ? (qt.source === "手动" ? "手动填写 " + md(qt.date) : md(qt.date) + (qt.kind === "open" ? " 开盘" : qt.kind === "live" ? " 盘中" : " 收盘") +
           (qt.source && qt.source !== "腾讯财经" ? " · " + esc(qt.source) : "") + (checkBad(s.symbol) ? ' · <span class="down">核对不一致</span>' : "")) : "";
-        const valCell = px > 0 ? money(px * s.shares, s.ccy) + usdCap(px * s.shares, s.ccy) : '<span class="muted">—</span>';
+        const valCell = px > 0 ? money(px * s.shares, s.ccy) + usdCap(px * s.shares, s.ccy) + cnyCap(toUSD(px * s.shares, s.ccy)) : '<span class="muted">—</span>';
         const share = px <= 0 ? ""
           : stockTotal > 0 ? '<span class="cap">占股票 ' + nf2.format((toUSD(px * s.shares, s.ccy) / stockTotal) * 100) + "%</span>" : "";
-        return "<tr>" + symCell(s.symbol) + '<td class="num">' + nfQ.format(s.shares) + share + '</td><td class="num">' + price(avg, s.ccy) +
-          '</td><td class="num">' + (px > 0 ? price(px, s.ccy) : '<span class="muted">—</span>') + (cap ? '<span class="cap">' + cap + "</span>" : "") + '</td><td class="num">' + valCell + '</td><td class="num">' + uCell + "</td></tr>";
+        return "<tr>" + symCell(s.symbol) + '<td class="num">' + nfQ.format(s.shares) + share + '</td><td class="num">' + price(avg, s.ccy) + cnyCap(toUSD(avg, s.ccy)) +
+          '</td><td class="num">' + (px > 0 ? price(px, s.ccy) + cnyCap(toUSD(px, s.ccy)) : '<span class="muted">—</span>') + (cap ? '<span class="cap">' + cap + "</span>" : "") + '</td><td class="num">' + valCell + '</td><td class="num">' + uCell + "</td></tr>";
       }).join("");
     }
     const w = $("#warn");
@@ -1537,7 +1545,7 @@ TAL|好未来|TAL Education
     const pts = (n) => nf2.format(Math.abs(n) * 100) + " 个百分点";
     $("#benchSum").textContent = md(benchData[0].date) + " → " + md(last.date) + "：" +
       BENCH.map((b) => (last.me >= last.bench[b.k] ? "跑赢" : "跑输") + b.name + " " + pts(last.me - last.bench[b.k])).join("，");
-    const stat = (k, v, usd, note) => "<div><dt>" + k + '</dt><dd class="' + tone(v) + '">' + pct(v * 100) + "<small>" + note + " " + signed(usd) + "</small></dd></div>";
+    const stat = (k, v, usd, note) => "<div><dt>" + k + '</dt><dd class="' + tone(v) + '">' + pct(v * 100) + cnyCap(usd, true) + "<small>" + note + " " + signed(usd) + "</small></dd></div>";
     $("#benchStats").innerHTML = stat(MINE.name, last.me, last.pl, "实际盈亏") + BENCH.map((b) => stat(b.name, last.bench[b.k], last.plBench[b.k], "同样的钱")).join("");
     drawBench(box);
     const at = benchData.findIndex((r) => r.date === benchAt);
@@ -1712,6 +1720,7 @@ TAL|好未来|TAL Education
     empty.hidden = true;
     const last = rows[rows.length - 1];
     tot.textContent = signed(last.total); tot.className = "pnl-total " + tone(last.total);
+    tot.insertAdjacentHTML("beforeend", cnyCap(last.total, true));
     sub.innerHTML = (last.pct == null ? "" : '收益率 <span class="' + tone(last.total) + '">' + pct(last.pct * 100) + "</span> · ") +
       (last.live ? "较上一收盘 " : md(last.date) + " 当日 ") + '<span class="' + tone(last.day) + '">' + signed(last.day) + "</span>";
     $("#pnlParts").innerHTML = "收益构成：" + returnParts(last).map(([k, v]) => k + ' <span class="' + tone(v) + '">' + signed(v) + "</span>").join(" · ");
@@ -1725,11 +1734,11 @@ TAL|好未来|TAL Education
       if (peak - r.total > dd) { dd = peak - r.total; ddA = peakI; ddB = i; }
       if (r.day > 0.004) upDays++;
     });
-    const stat = (k, v, cls, note) => "<div><dt>" + k + '</dt><dd class="' + (cls || "") + '">' + v + (note ? "<small>" + note + "</small>" : "") + "</dd></div>";
+    const stat = (k, v, cls, note, usd, sgn) => "<div><dt>" + k + '</dt><dd class="' + (cls || "") + '">' + v + (usd != null ? cnyCap(usd, sgn) : "") + (note ? "<small>" + note + "</small>" : "") + "</dd></div>";
     stats.innerHTML =
-      stat("最高", signed(rows[hiI].total), tone(rows[hiI].total), md(rows[hiI].date) + (rows[hiI].pct == null ? "" : " · " + pct(rows[hiI].pct * 100))) +
-      stat("最低", signed(rows[loI].total), tone(rows[loI].total), md(rows[loI].date) + (rows[loI].pct == null ? "" : " · " + pct(rows[loI].pct * 100))) +
-      stat("最大回撤", dd > 0.004 ? "−" + money(dd) : "$0.00", dd > 0.004 ? "down" : "", dd > 0.004 ? md(rows[ddA].date) + " → " + md(rows[ddB].date) : "还没有回落过") +
+      stat("最高", signed(rows[hiI].total), tone(rows[hiI].total), md(rows[hiI].date) + (rows[hiI].pct == null ? "" : " · " + pct(rows[hiI].pct * 100)), rows[hiI].total, true) +
+      stat("最低", signed(rows[loI].total), tone(rows[loI].total), md(rows[loI].date) + (rows[loI].pct == null ? "" : " · " + pct(rows[loI].pct * 100)), rows[loI].total, true) +
+      stat("最大回撤", dd > 0.004 ? "−" + money(dd) : "$0.00", dd > 0.004 ? "down" : "", dd > 0.004 ? md(rows[ddA].date) + " → " + md(rows[ddB].date) : "还没有回落过", dd > 0.004 ? -dd : 0, true) +
       stat("盈利天数", upDays + " / " + rows.length, "", "当日盈亏为正的天数");
     stats.hidden = false;
 
@@ -1985,7 +1994,7 @@ TAL|好未来|TAL Education
       let cells, meta;
       if (t.side === "dividend") {
         const amt = Number(t.amount) || 0, tax = Number(t.tax) || 0;
-        cells = '<td class="num c-qty">' + dash + '</td><td class="num c-px">' + dash + '</td><td class="num c-amt">' + money(amt, ccy) + usdCap(amt, ccy) +
+        cells = '<td class="num c-qty">' + dash + '</td><td class="num c-px">' + dash + '</td><td class="num c-amt">' + money(amt, ccy) + usdCap(amt, ccy) + cnyCap(toUSD(amt, ccy)) +
           '</td><td class="num c-fee">' + (tax ? money(tax, ccy) + "<br><small>预扣税</small>" : money(0, ccy)) + "</td>";
         meta = " · 税前 " + money(amt, ccy) + (tax ? " · 预扣税 " + money(tax, ccy) : "") + " · 到手 " + money(amt - tax, ccy);
       } else if (t.side === "split") {
@@ -1993,7 +2002,7 @@ TAL|好未来|TAL Education
           '</td><td class="num c-amt">' + dash + '</td><td class="num c-fee">' + dash + "</td>";
         meta = " · 每 " + nfQ.format(Number(t.from) || 0) + " 股变成 " + nfQ.format(Number(t.to) || 0) + " 股";
       } else {
-        cells = '<td class="num c-qty">' + nfQ.format(q) + '</td><td class="num c-px">' + price(pr, ccy) + '</td><td class="num c-amt">' + money(q * pr, ccy) + usdCap(q * pr, ccy) +
+        cells = '<td class="num c-qty">' + nfQ.format(q) + '</td><td class="num c-px">' + price(pr, ccy) + '</td><td class="num c-amt">' + money(q * pr, ccy) + usdCap(q * pr, ccy) + cnyCap(toUSD(q * pr, ccy)) +
           '</td><td class="num c-fee">' + money(f, ccy) + "</td>";
         meta = " · " + nfQ.format(q) + " 股 × " + price(pr, ccy) + (f ? " · 费用 " + money(f, ccy) : "");
       }
@@ -2039,6 +2048,7 @@ TAL|好未来|TAL Education
     tag.className = "q-tag" + (live ? " live" : "");
     tag.textContent = live ? "盘中 · 自动更新" : date ? md(date) + " 收盘" : "";
     $("#qVal").textContent = money(q.value);
+    $("#qCny").textContent = cnyText(q.value) + (q.withPrev ? " · 当日 " + cnyText(q.change, true).replace("≈ ", "") : "");
     const chg = $("#qChg");
     chg.className = "q-chg " + tone(q.change);
     chg.textContent = q.withPrev ? signed(q.change) + (q.pct != null ? "  " + pct(q.pct) : "") : "";
