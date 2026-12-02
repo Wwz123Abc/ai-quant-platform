@@ -712,3 +712,143 @@ tr.pick:hover,
 tr.pick:focus-visible {
   background: var(--wash);
 }
+
+/* ---------- the site look (same as the ledger home) ----------
+   A pure black page with a few faint stars at the top, thin-edged frosted panels, a 920px column and the same top bar. It is always
+   on under the ledger site (index.html sets data-theme="dark"); the standalone app keeps its light/dark follow-the-system colours. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #000;
+  --surface: #0b0b0d;
+  --ink: #e0e0e0;
+  --ink-2: #c3c6cc;
+  --muted: #a0a3ab;
+  --grid: rgba(255, 255, 255, 0.08);
+  --axis: rgba(255, 255, 255, 0.22);
+  --border: rgba(255, 255, 255, 0.16);
+  --wash: rgba(255, 255, 255, 0.06);
+  --accent: #a9c4f2;
+  --accent-soft: rgba(169, 196, 242, 0.2);
+  --accent-ink: #0e1620;
+  --series-1: #a9c4f2;
+  --up: #4dc28a;
+  --down: #f0695d;
+  --warn: #e0a84a;
+  --seq-0: #184f95;
+  --seq-1: #cde2fb;
+  --seq-ink-lo: #e0e0e0;
+  --seq-ink-hi: #0b0b0b;
+  --glass: rgba(255, 255, 255, 0.04);
+  --glass-soft: rgba(255, 255, 255, 0.06);
+  --glass-edge: rgba(255, 255, 255, 0.13);
+}
+:root[data-theme="dark"] body {
+  background: #000;
+  position: relative;
+}
+:root[data-theme="dark"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: radial-gradient(1px 1px at 30px 24px, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(1.5px 1.5px at 130px 90px, rgba(255, 255, 255, 0.55), transparent),
+    radial-gradient(1px 1px at 210px 160px, rgba(255, 255, 255, 0.4), transparent),
+    radial-gradient(1.5px 1.5px at 330px 40px, rgba(255, 255, 255, 0.6), transparent);
+  background-size: 270px 230px, 270px 230px, 270px 230px, 430px 330px;
+  -webkit-mask-image: linear-gradient(#000, transparent 55%);
+  mask-image: linear-gradient(#000, transparent 55%);
+}
+:root[data-theme="dark"] .shell {
+  position: relative;
+  z-index: 1;
+}
+/* one 920px column, like the ledger home */
+:root[data-theme="dark"] main {
+  max-width: 920px;
+  padding: 32px 16px 56px;
+}
+:root[data-theme="dark"] main > * + * {
+  margin-top: 0;
+}
+:root[data-theme="dark"] h1 {
+  font-size: 32px;
+  line-height: 1.25;
+  font-weight: 600;
+  margin: 4px 0 6px;
+  text-wrap: balance;
+}
+:root[data-theme="dark"] h2 {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 0 0 12px;
+  text-wrap: balance;
+}
+:root[data-theme="dark"] .page-head {
+  margin-bottom: 28px;
+}
+:root[data-theme="dark"] .card {
+  margin-bottom: 36px;
+}
+:root[data-theme="dark"] .card,
+:root[data-theme="dark"] .table-wrap,
+:root[data-theme="dark"] .notice,
+:root[data-theme="dark"] .error {
+  background: var(--glass);
+  border-color: var(--glass-edge);
+  -webkit-backdrop-filter: blur(12px) saturate(1.15);
+  backdrop-filter: blur(12px) saturate(1.15);
+}
+:root[data-theme="dark"] .notice {
+  border-left-color: var(--accent);
+}
+:root[data-theme="dark"] .field input,
+:root[data-theme="dark"] .field select,
+:root[data-theme="dark"] .rule input,
+:root[data-theme="dark"] .rule select,
+:root[data-theme="dark"] button,
+:root[data-theme="dark"] .chip {
+  background: var(--glass);
+  border-color: var(--border);
+}
+:root[data-theme="dark"] button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+:root[data-theme="dark"] button.danger {
+  border-color: var(--down);
+}
+:root[data-theme="dark"] button:hover:not(:disabled):not(.primary),
+:root[data-theme="dark"] .chip:hover {
+  background: var(--glass-soft);
+  border-color: var(--accent);
+}
+:root[data-theme="dark"] .hint {
+  font-size: 13px;
+}
+/* the shared top bar, as on the ledger home */
+:root[data-theme="dark"] #sitenav {
+  --sn-bg: rgba(0, 0, 0, 0.88);
+  --sn-ink: #e0e0e0;
+  --sn-mute: #a0a3ab;
+  --sn-line: rgba(255, 255, 255, 0.14);
+  --sn-accent: #a9c4f2;
+  --sn-wash: rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+@media (max-width: 760px) {
+  :root[data-theme="dark"] main {
+    padding: 20px 16px 40px;
+  }
+  :root[data-theme="dark"] h1 {
+    font-size: 26px;
+  }
+  :root[data-theme="dark"] .card {
+    margin-bottom: 28px;
+  }
+  :root[data-theme="dark"] h2 {
+    font-size: 18px;
+  }
+}
