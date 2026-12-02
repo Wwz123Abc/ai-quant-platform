@@ -376,7 +376,7 @@ def test_sgov_is_never_capped_trimmed_or_taken_profit_on_and_is_always_in_the_un
 def test_a_thin_sgov_reserve_is_flagged_by_the_cash_rule():
     v = review.valuation(with_cash(SNAP, 100), {"AAA": 150.0, "BBB": 25.0, **SG})        # 100 of ~2450
     rem = review.reminders(v, policy.validate({"cash_reserve": 0.1}), load, with_fundamentals=False)
-    assert any(r["symbol"] == "SGOV" and r["kind"] == "规则" and "SGOV 只占" in r["text"] for r in rem)
+    assert any(r["symbol"] == "SGOV" and r["kind"] == "规则" and "现金只占" in r["text"] for r in rem)
 
 
 # ---- a hiccup of Tencent's bars is retried once, and a failure is "not checked", not a conflict
@@ -400,3 +400,20 @@ def test_a_tencent_hiccup_is_retried_and_a_double_failure_is_not_a_conflict(monk
     monkeypatch.setattr(pc, "tencent_recent", down)
     r = pc.check("VOO", today="2026-11-07")
     assert r["ok"] is None and r["text"].startswith("没能核对")                              # not False: nothing was found to disagree
+
+
+def test_the_ledgers_demand_deposit_counts_as_cash_like_on_its_page():
+    def trade(date, side, sym, shares, price, fees, ccy="USD"):
+        return {"date": date, "side": side, "symbol": sym, "shares": shares, "price": price, "fees": fees, "currency": ccy,
+                "createdAt": date + "T01:00:00Z"}
+    snap = {"trades": [
+        trade("2026-11-10", "buy", "AAA", 1, 100, 0),      # before the balance was typed: already in it
+        trade("2026-11-21", "buy", "BBB", 2, 50, 1),       # -101
+        trade("2026-11-22", "sell", "AAA", 1, 120, 0.01),  # +119.99
+        trade("2026-11-23", "buy", "0700", 100, 400, 0, "HKD"),   # not USD
+    ], "cash": [{"name": "汇丰 One", "balances": {"USD": 1000.0}, "date": "2026-11-20", "asOf": "2026-11-20T06:00:00.000Z"}]}
+    assert ledger.demand_usd(snap) == 1018.99
+    v = review.valuation(snap, {"BBB": 50.0})
+    assert v["demand"] == 1018.99 and v["cash"] == 1018.99 and v["stocks"] == 100.0 and v["investable"] == 1118.99
+    assert abs(v["cash_weight"] - 1018.99 / 1118.99) < 1e-9
+    assert ledger.demand_usd({"trades": snap["trades"]}) == 0.0   # no deposit records: nothing, as before

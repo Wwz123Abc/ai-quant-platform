@@ -34,7 +34,8 @@ def facts(symbol, val, pol):
 
 def render(f):
     """The account block written for the AI agents (English: their prompts are)."""
-    lines = ["Account facts for the owner of this book (all USD): investable funds $%s (stocks $%s + SGOV $%s; SGOV is their cash)." % (
+    lines = ["Account facts for the owner of this book (all USD): investable funds $%s (stocks $%s + cash $%s; "
+                 "their cash is the demand deposit in the ledger plus SGOV)." % (
                  format(f["investable"], ",.2f"), format(f["stocks"], ",.2f"), format(f["cash"], ",.2f"))]
     if f["unpriced"]:
         lines.append("WARNING: no price could be found for %s, so they are left out of the totals above; every percentage here is "
@@ -49,9 +50,9 @@ def render(f):
     cap = "no single-holding cap applies to %s (a broad index ETF)" % f["symbol"] if f["uncapped"] else \
         "one stock may be at most %.0f%% of investable funds" % (f["cap"] * 100)
     targets = ", ".join("%s %.0f%%" % (k, v * 100) for k, v in sorted(f["targets"].items())) or "none set"
-    lines.append("The owner's own rules: %s; the SGOV position (their cash) must stay at or above %.0f%% of investable funds (now %.1f%%); targets: %s with a "
+    lines.append("The owner's own rules: %s; their cash must stay at or above %.0f%% of investable funds (now %.1f%%); targets: %s with a "
                  "rebalancing band of %.0f points; %s; minimum order $%.0f. Under these rules the most that could be added to %s "
-                 "now is about $%.0f (room under the cap $%.0f, free SGOV above the reserve $%.0f)." % (
+                 "now is about $%.0f (room under the cap $%.0f, free cash above the reserve $%.0f)." % (
                      cap, f["reserve"] * 100, (f["cash_weight"] or 0) * 100, targets, f["band"] * 100,
                      "whole shares only" if f["whole"] else "fractional shares allowed", f["min_trade"], f["symbol"], f["max_buy"],
                      f["room_cap"], f["room_cash"]))

@@ -60,7 +60,7 @@ def sync():
 
 def fingerprint(snapshot):
     """A digest of what the holdings are made of (the trades), not of when they were read."""
-    body = {k: snapshot.get(k, []) for k in ("trades",)}
+    body = {k: snapshot.get(k, []) for k in ("trades", "cash")}
     return hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()[:16]
 
 
@@ -108,6 +108,22 @@ def positions(snapshot):
             p["avg_cost"] = p["cost"] / p["shares"]
             out.append(p)
     return sorted(out, key=lambda p: p["symbol"])
+
+
+def demand_usd(snapshot):
+    """The ledger's demand deposit in USD, as its page shows it: the balances typed in, plus the US buys and sells recorded after
+    the HSBC balance was typed (a buy takes its cost and fees out, a sale puts its proceeds in). Dividends are not in this feed."""
+    docs = snapshot.get("cash") or []
+    total = sum(float((d.get("balances") or {}).get("USD") or 0) for d in docs)
+    bank = next((d for d in docs if "汇丰" in str(d.get("name", ""))), None)
+    if bank and (bank.get("asOf") or bank.get("date")):
+        since = str(bank.get("asOf") or str(bank["date"]) + "T23:59:59.999Z")
+        for t in snapshot.get("trades", []):
+            if (t.get("currency") or "USD") != "USD" or not (str(t.get("createdAt") or "") > since and str(t.get("date") or "") >= since[:10]):
+                continue
+            gross, fee = float(t.get("shares") or 0) * float(t.get("price") or 0), float(t.get("fees") or 0)
+            total += gross - fee if t.get("side") == "sell" else -(gross + fee) if t.get("side") == "buy" else 0
+    return round(max(total, 0.0), 2)
 
 
 def usd(amount, currency):
