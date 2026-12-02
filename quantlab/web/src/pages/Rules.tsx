@@ -60,7 +60,7 @@ export function anomalies(r: HoldingsReview): Anomaly[] {
     else if (m.kind === "数据") out.push({ level: "warn", group: "数据缺失", title: `${m.symbol} 取不到行情`, detail: m.text, basis: m.basis });
     else if (m.kind === "到期") out.push({ level: "warn", group: "账本", title: `${m.symbol} ${m.text.includes("已到期") ? "已到期" : "快到期"}`, detail: m.text, basis: m.basis });
     else if (m.kind === "亏损" || m.kind === "回撤") out.push({ level: "warn", group: "提醒线", title: `${m.symbol} ${m.text}`, detail: m.kind === "亏损" ? "触发了“低于成本提醒”。只提醒，不生成订单。" : "触发了“离一年高点提醒”。只提醒，不生成订单。", basis: m.basis });
-    else if (m.kind === "AI" && m.level === "warn") out.push({ level: "info", group: "信号", title: `${m.symbol} ${m.text}`, detail: "AI 评级偏谨慎，但你在持有：只是提醒，是否调整由你决定。", basis: m.basis });
+    else if (m.kind === "AI") continue;   // the latest AI rating is on the 个股分析 page; repeating it here only made the list longer
     else if (m.kind === "基本面" && m.level === "warn") out.push({ level: "info", group: "信号", title: `${m.symbol} ${m.text}`, detail: "财报信号偏弱，只是提醒。", basis: m.basis });
     else if (m.kind === "规则" && m.symbol === "SGOV") continue;   // the SGOV reserve is already reported above with its figures
     else out.push({ level: "info", group: "信号", title: `${m.symbol} ${m.text}`, detail: "只是信号，不生成订单。", basis: m.basis });

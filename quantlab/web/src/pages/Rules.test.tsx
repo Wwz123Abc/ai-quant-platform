@@ -88,10 +88,13 @@ describe("其他提醒", () => {
     const r = review({ reminders: [
       { symbol: "ORCL", level: "info", kind: "趋势", text: "50 日线在 200 日线下方", basis: "" },
       { symbol: "SGOV", level: "warn", kind: "规则", text: "SGOV 只占 0.0%，低于储备 10%", basis: "" },
+      { symbol: "ORCL", level: "warn", kind: "AI", text: "最近一次 AI 评级 Sell（2026-11-30 收盘后，分析 #64）", basis: "" },
+      { symbol: "GOOG", level: "info", kind: "AI", text: "最近一次 AI 评级 Hold（2026-11-30 收盘后，分析 #61）", basis: "" },
     ] });
     const titles = anomalies(r).map((a) => a.title);
     expect(titles).toContain("ORCL 50 日线在 200 日线下方");
     expect(titles.some((t) => t.includes("SGOV 只占"))).toBe(false);
+    expect(titles.some((t) => t.includes("AI 评级"))).toBe(false);   // ratings live on the 个股分析 page
   });
 });
 
