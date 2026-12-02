@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { api, type HoldingsPolicy, type HoldingsReview, type HoldingsStatus, post } from "../api/client";
 import { ErrorBox, PageHead } from "../components/ui";
-import { money, pctPlain, when } from "../lib/format";
+import { money, pctPlain } from "../lib/format";
 
 /** The single-stock cap is fixed by the owner: it is shown here, never edited (the server also forces it). */
 export const MAX_POSITION = 0.25;
@@ -10,6 +10,7 @@ export const MAX_POSITION = 0.25;
 export type Anomaly = { level: "error" | "warn" | "info"; group: string; title: string; detail: string; basis?: string };
 
 const LEVEL_TEXT = { error: "违反规则", warn: "需要留意", info: "信号提醒" } as const;
+const SIGNAL_DETAIL = "只是信号，不生成订单。";
 
 /** Everything in the latest check that conflicts with your rules or with itself: breaches, rules that clash with each other,
  *  data that disagrees or is missing, and the signals that argue with a holding. */
@@ -40,7 +41,7 @@ export function anomalies(r: HoldingsReview): Anomaly[] {
     else if (m.kind === "AI") continue;   // the latest AI rating is on the 个股分析 page; repeating it here only made the list longer
     else if (m.kind === "基本面" && m.level === "warn") out.push({ level: "info", group: "信号", title: `${m.symbol} ${m.text}`, detail: "财报信号偏弱，只是提醒。", basis: m.basis });
     else if (m.kind === "规则" && m.symbol === "SGOV") continue;   // the SGOV reserve is already reported above with its figures
-    else out.push({ level: "info", group: "信号", title: `${m.symbol} ${m.text}`, detail: "只是信号，不生成订单。", basis: m.basis });
+    else out.push({ level: "info", group: "信号", title: `${m.symbol} ${m.text}`, detail: SIGNAL_DETAIL, basis: m.basis });
   }
   for (const n of r.notes) {
     out.push({ level: "warn", group: "规则和数据冲突", title: n, detail: "规则要求调整，但价格、现金或下单限制让它没法照做。" });
@@ -59,31 +60,22 @@ export default function Rules() {
   const r = review.data;
   return (
     <>
-      <PageHead title="持仓规则">
-        你的持仓规则放在这一页：从账本同步真实持仓，按规则检查，列出异常和冲突（包括需要调整的仓位），最后是规则设置。只有这些规则会要求调整仓位；
-        趋势、基本面、AI 评级只做提醒。需要调整时请自己去券商下单，成交后在账本记一笔，系统不会替你下单。持仓本身（股数、成本、盈亏）看<a href="/">持仓账本</a>。
+      <PageHead
+        title="持仓规则"
+        action={
+          <button className="primary" onClick={() => run.mutate()} disabled={run.isPending || !status.data?.configured}>
+            {run.isPending ? "同步和检查中…" : "同步账本并检查"}
+          </button>
+        }
+      >
+        你的持仓规则放在这一页：从账本同步真实持仓，按规则检查，列出异常和冲突，最后是规则设置。只有单只上限会要求调整仓位，趋势等信号只做提醒。
       </PageHead>
       {status.data && !status.data.configured ? (
         <div className="notice">
           还没有配置账本的只读访问密钥：在账本网站的“账号”页面创建密钥，然后在 quant-lab 文件夹的 <code>.env</code> 里加一行 <code>LEDGER_TOKEN=密钥</code>，重启服务。
         </div>
       ) : null}
-      <div className="card">
-        <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <button className="primary" onClick={() => run.mutate()} disabled={run.isPending || !status.data?.configured}>
-            {run.isPending ? "同步和检查中…" : "同步账本并检查"}
-          </button>
-          <span className="hint">
-            {status.data?.synced ? `上次同步 ${when(status.data.synced)}（北京时间，${status.data.account}）` : "还没有同步过"} · 每周二的任务和账本有变化时也会自动检查
-          </span>
-        </div>
-        {r ? (
-          <p className="hint" style={{ marginTop: 8 }}>
-            可投资资金 {money(r.valuation.investable)}（股票 {money(r.valuation.stocks)} + 现金 {money(r.valuation.cash)}）· 现金占 {pctPlain(r.valuation.cash_weight)}，储备下限 {pctPlain(r.policy.cash_reserve, 0)}
-          </p>
-        ) : null}
-        <ErrorBox error={run.error} />
-      </div>
+      <ErrorBox error={run.error} />
       {r ? (
         <Anomalies r={r} />
       ) : review.isPending ? <p className="empty">正在读取…</p> : <div className="card"><h2>异常与冲突</h2><p className="empty">还没有检查过持仓：点上面的“同步账本并检查”。</p></div>}
@@ -92,39 +84,23 @@ export default function Rules() {
   );
 }
 
-/** One line on the cross-check of the held stocks' closes; the problems themselves are in the anomalies. */
-function PriceCheckLine({ checks }: { checks: HoldingsReview["price_check"] }) {
-  if (!checks?.length) return null;
-  const good = checks.filter((c) => c.ok);
-  const bad = checks.filter((c) => c.ok === false);
-  const against = good[0]?.against || "第二个来源";
-  return (
-    <p className="hint" style={{ marginTop: 12 }}>
-      价格核对：{good.length === checks.length
-        ? `${good.map((c) => c.symbol).join("、")} 最近 5 个交易日的收盘价和${against}一致，差异不超过 0.2%。`
-        : `${good.length} 只一致${bad.length ? `，${bad.length} 只对不上（见标“数据冲突”的项）` : ""}${checks.length - good.length - bad.length ? `，${checks.length - good.length - bad.length} 只这次没能核对（行情接口暂时取不到，下次检查再试）` : ""}。`}
-    </p>
-  );
-}
-
 export function Anomalies({ r }: { r: HoldingsReview }) {
   const items = anomalies(r);
   const levels = (["error", "warn", "info"] as const).filter((l) => items.some((i) => i.level === l));
   return (
     <div className="card">
-      <h2>异常与冲突（检查 #{r.id}{r.price_date ? `，${r.price_date} 收盘价` : ""}）</h2>
+      <h2>异常与冲突</h2>
       {items.length ? (
-        <p className="hint">{levels.map((l) => `${LEVEL_TEXT[l]} ${items.filter((i) => i.level === l).length} 项`).join(" · ")}</p>
+        <p className="hint">{[r.price_date ? `按 ${r.price_date} 收盘价` : "", ...levels.map((l) => `${LEVEL_TEXT[l]} ${items.filter((i) => i.level === l).length} 项`)].filter(Boolean).join(" · ")}</p>
       ) : <p className="empty">没有异常：持仓符合规则，规则之间没有矛盾，行情来源一致。</p>}
-      <PriceCheckLine checks={r.price_check ?? []} />
       {levels.map((l) => (
         <div key={l} className={"anom " + l}>
-          <h3>{LEVEL_TEXT[l]}</h3>
+          <h3>{LEVEL_TEXT[l]}{l === "info" ? <small className="hint">只是提醒，不生成订单</small> : null}</h3>
           <ul>
             {items.filter((i) => i.level === l).map((i, k) => (
               <li key={k}>
                 <span className="tag">{i.group}</span> <b>{i.title}</b>
-                <div className="hint">{i.detail}</div>
+                {i.detail && i.detail !== SIGNAL_DETAIL ? <div className="hint">{i.detail}</div> : null}
                 {i.basis ? <details><summary className="hint">依据</summary><span className="hint">{i.basis}</span></details> : null}
               </li>
             ))}

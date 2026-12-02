@@ -36,10 +36,13 @@ export function Field({ label, children, wide }: { label: string; children: Reac
   );
 }
 
-export function PageHead({ title, children }: { title: string; children?: ReactNode }) {
+export function PageHead({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="page-head">
-      <h1>{title}</h1>
+      <div className="page-head-row">
+        <h1>{title}</h1>
+        {action}
+      </div>
       {children ? <p>{children}</p> : null}
     </div>
   );

@@ -873,3 +873,19 @@ tr.pick:focus-visible {
 :root[data-embed] .card:last-child {
   margin-bottom: 0;
 }
+
+/* the page title with an action beside it (the holdings-rules page: the sync button) */
+.page-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.page-head-row h1 {
+  margin: 0;
+}
+
+.anom h3 small {
+  margin-left: 10px;
+  font-weight: 400;
+}
