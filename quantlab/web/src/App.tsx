@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { Navigate, NavLink, Route, Routes } from "react-router-dom";
 import { api, ApiError, BASE, type Health, setToken } from "./api/client";
 import Account from "./pages/Account";
@@ -40,9 +40,9 @@ export default function App() {
       )}
       <main>
         <Routes>
-          <Route path="/" element={<Navigate to="/rules" replace />} />
-          <Route path="/holdings" element={<Navigate to="/rules" replace />} />
-          <Route path="/rules" element={<Rules />} />
+          <Route path="/" element={<Navigate to={BASE ? "/analyze" : "/rules"} replace />} />
+          <Route path="/holdings" element={<Navigate to={BASE ? "/analyze" : "/rules"} replace />} />
+          <Route path="/rules" element={BASE ? <GoHome /> : <Rules />} />
           <Route path="/analyze" element={<Analyze />} />
           <Route path="/backtest" element={<Backtest />} />
           <Route path="/scan" element={<Scan />} />
@@ -59,6 +59,12 @@ export default function App() {
       </main>
     </div>
   );
+}
+
+/** Under the ledger site the holdings rules are a section of its home page, so the old address goes there. */
+function GoHome() {
+  useEffect(() => { window.location.replace("/"); }, []);
+  return <p className="empty">持仓规则已经并入首页，正在跳转…</p>;
 }
 
 function TokenGate({ onDone }: { onDone: () => void }) {
